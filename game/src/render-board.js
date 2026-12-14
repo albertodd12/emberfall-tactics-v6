@@ -114,10 +114,10 @@ export function drawTerrain(ctx, state, t) {
   ctx.font='900 13px system-ui'; ctx.textAlign='center';
   const bridgeRows=[...new Set(state.map.grid.map((row,y)=>row.includes('=')?y:-1).filter(y=>y>=0))];
   for(const [bi,by] of bridgeRows.entries()){ const label=bi===0?'⚑ 1':'⚑ 2';
-    const cx=BOARD_X+6*TILE_W-42, cy=BOARD_Y+by*TILE_H;
-    ctx.fillStyle='rgba(26,10,30,0.88)'; roundRect(ctx,cx-30,cy-15,60,22,7); ctx.fill();
-    ctx.strokeStyle='#ffd24d'; ctx.lineWidth=2; ctx.stroke();
-    ctx.fillStyle='#ffd24d'; ctx.fillText(label,cx,cy); ctx.fillStyle='#e0703a'; ctx.font='900 26px system-ui'; ctx.fillText('››',cx-92,cy+2); ctx.fillText('‹‹',cx+92,cy+2); ctx.font='900 13px system-ui';
+    const cx=BOARD_X+5*TILE_W+32, cy=BOARD_Y+by*TILE_H+2;
+    ctx.fillStyle='rgba(26,10,30,0.88)'; roundRect(ctx,cx-22,cy-9,44,18,6); ctx.fill();
+    ctx.strokeStyle='#ffd24d'; ctx.lineWidth=1.8; ctx.stroke();
+    ctx.fillStyle='#ffd24d'; ctx.font='900 12px system-ui'; ctx.fillText(label,cx,cy+4); ctx.font='900 13px system-ui';
   }
   ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 4;
   roundRect(ctx, BOARD_X - 2, BOARD_Y - 2, COLS * TILE_W + 4, ROWS * TILE_H + 4, 10); ctx.stroke();
@@ -217,25 +217,16 @@ export function drawCover(ctx, state) {
 // unit and its plate, so the sign shifts west into the gap beside the unit
 // with a leader tick back to the barricade; pips move under the sign.
 export function drawCoverLabels(ctx, state) {
+  // v11: label sits bottom-left INSIDE the cover tile — never over the unit
+  // plate to the north, the reticle, or the neighbouring plate. HP in text.
   for (const c of state.cover?.values() ?? []) {
     const { px, py } = tileRect(c.x, c.y);
-    const cx = px + TILE_W / 2, base = py + TILE_H - 8;
-    const north = state.units?.some(u => u.alive && !u.aboard && u.x === c.x && u.y === c.y - 1);
-    const lx = north ? Math.max(BOARD_X + 58, cx - 58) : cx;
-    const ly = py - 16;
-    if (north) { ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(lx + 52, ly + 17); ctx.lineTo(cx - 6, py + 12); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(5,8,16,0.94)'; ctx.fillRect(lx - 42, ly, 84, 17);
-    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 1.6; ctx.strokeRect(lx - 42, ly, 84, 17);
+    const lx = px + 4, ly = py + TILE_H - 19;
+    ctx.fillStyle = 'rgba(5,8,16,0.94)'; ctx.fillRect(lx, ly, 68, 16);
+    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 1.4; ctx.strokeRect(lx, ly, 68, 16);
     ctx.fillStyle = c.hp < c.maxHp ? '#ffb84d' : '#ffffff';
-    ctx.font = '900 11px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText(`🧱 -25 · ${c.hp}`, lx, ly + 13);
-    const pipY = north ? ly + 19 : base + 1;
-    for (let i = 0; i < 4; i++) { // L5 health pips (each = 3 HP of 12)
-      ctx.fillStyle = c.hp > i * 3 ? '#ffd24d' : 'rgba(255,255,255,0.18)';
-      ctx.fillRect(lx - 30 + i * 16, pipY, 13, 6);
-      ctx.strokeStyle = 'rgba(5,8,16,0.9)'; ctx.lineWidth = 1; ctx.strokeRect(lx - 30 + i * 16, pipY, 13, 6);
-    }
+    ctx.font = '900 10.5px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(`🧱 -25 · ${c.hp}`, lx + 34, ly + 12);
   }
 }
 export function drawBoat(ctx, state, t) {
@@ -254,7 +245,7 @@ export function drawBoat(ctx, state, t) {
     ctx.lineTo(land.px - 10, land.py - 4); ctx.closePath(); ctx.fill();
     ctx.font = '900 13px system-ui'; ctx.textAlign = 'center';
     const label = '⛵ FLANK 1x →';
-    const tw = ctx.measureText(label).width + 18; const lx = land.px - 48, ly = my + 22;
+    const tw = ctx.measureText(label).width + 18; const lx = mx, ly = my - 28;
     ctx.fillStyle = 'rgba(5,16,32,0.92)'; roundRect(ctx, lx - tw / 2, ly, tw, 22, 8); ctx.fill();
     ctx.strokeStyle = '#39c2ff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#ffffff'; ctx.fillText(label, lx, ly + 16);
@@ -284,9 +275,12 @@ export function drawBoat(ctx, state, t) {
   ctx.beginPath(); ctx.moveTo(px - 18, py - 2); ctx.lineTo(px - 34, py + 14); ctx.stroke();
   if (b.passenger) { ctx.fillStyle = b.passenger.color; ctx.beginPath(); ctx.arc(px + 14, py - 16, 9, 0, 7); ctx.fill();
     ctx.fillStyle = '#f0c8a0'; ctx.beginPath(); ctx.arc(px + 14, py - 24, 6.4, 0, 7); ctx.fill(); }
-  ctx.fillStyle = 'rgba(8,14,24,0.85)'; ctx.fillRect(px - 38, py + 24, 76, 16);
+  ctx.restore();
+  // v11: boat plate drawn UNSCALED (was 1.55x = ~118px, hit bridge flag chip)
+  ctx.fillStyle = 'rgba(8,14,24,0.88)'; ctx.fillRect(px - 36, py + 36, 72, 16);
+  ctx.strokeStyle = '#39c2ff'; ctx.lineWidth = 1.4; ctx.strokeRect(px - 36, py + 36, 72, 16);
   ctx.fillStyle = '#ffffff'; ctx.font = '900 10.5px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText(b.passenger ? `⛵ ${b.passenger.name}` : '⛵ BOAT', px, py + 35); ctx.restore();
+  ctx.fillText(b.passenger ? `⛵ ${b.passenger.name}` : '⛵ BOAT', px, py + 47.5);
 }
 function drawHill(ctx, px, py, x, y) {
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
@@ -366,10 +360,10 @@ function drawBell(ctx, px, py, t) {
   ctx.beginPath(); ctx.arc(cx + sway, py + 51, 5, 0, 7); ctx.fill();
   ctx.strokeStyle=`rgba(255,210,77,${0.65+Math.sin(t/260)*0.35})`; ctx.lineWidth=3.4;
   ctx.beginPath(); ctx.ellipse(cx,py+TILE_H-4,34,9,0,0,7); ctx.stroke();
-  ctx.fillStyle='rgba(26,10,30,0.92)'; roundRect(ctx,cx-46,py-17,92,19,6); ctx.fill();
+  ctx.fillStyle='rgba(26,10,30,0.92)'; roundRect(ctx,cx-42,py-16,84,17,6); ctx.fill();
   ctx.strokeStyle='#ffd24d'; ctx.lineWidth=2; ctx.stroke();
   ctx.fillStyle='#ffd24d'; ctx.font='900 11px system-ui'; ctx.textAlign='center';
-  ctx.fillText('★ OBJECTIVE',cx,py-3);
+  ctx.fillText('★ OBJECTIVE',cx,py-4);
 }
 
 export function drawOverlays(ctx, state, t) {
@@ -422,11 +416,14 @@ export function drawPreviewMarkers(ctx, state) {
         ctx.fillStyle = '#f2c14e';
         ctx.beginPath(); ctx.arc(c.px, c.py - 18, 6, 0, 7); ctx.fill();
       }
+      const bx = Math.max(96, c.px - 172), by = c.py - 80;
+      ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(bx + 58, by + 24); ctx.lineTo(c.px - 30, c.py - 26); ctx.stroke();
       ctx.fillStyle = '#8a5a1d';
-      roundRect(ctx, c.px - 62, c.py - 62, 124, 26, 8); ctx.fill();
-      ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.5; ctx.stroke();
-      ctx.fillStyle = '#ffffff'; ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('⚡ FLANKED +20', c.px, c.py - 44);
+      roundRect(ctx, bx - 58, by, 116, 24, 8); ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 14px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('⚡ FLANKED +20', bx, by + 17);
     }
   }
 }

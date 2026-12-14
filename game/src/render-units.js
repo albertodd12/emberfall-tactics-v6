@@ -12,7 +12,31 @@ export function drawUnits(ctx, state, t) {
 // (v9 cover shot: Kiln Brute's horns hid Vex's plate under the 8,3 cover).
 export function drawUnitPlates(ctx, state) {
   const sorted = state.units.filter(u => u.alive && !u.aboard).slice().sort((a, b) => a.py - b.py);
-  for (const u of sorted) drawPlate(ctx, state, u);
+  // v11 anti-collision layout: fit plate to text, then resolve overlaps by
+  // shifting apart horizontally (clamped to board) and staggering vertically.
+  const rects = sorted.map(u => {
+    ctx.font = `900 ${u.boss ? 11.5 : 11}px system-ui, sans-serif`;
+    const w = Math.min(u.boss ? 100 : 84, ctx.measureText(`${u.boss?'TYRANT':u.name} ${u.hp}/${u.maxHp}`).width + 14);
+    return { u, w, h: 18, x: u.px - w / 2, y: u.py + (u.boss ? 44 : 34) };
+  });
+  for (let pass = 0; pass < 24; pass++) {
+    let moved = false;
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i], b = rects[j];
+      const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      if (ox > -6 && oy > -4) { // overlap or <6px clearance
+        const dir = (a.x + a.w / 2) <= (b.x + b.w / 2) ? 1 : -1;
+        const push = (ox + 8) / 2;
+        a.x -= dir * push; b.x += dir * push;
+        if (pass > 8) { a.y -= 2; b.y += 2; }
+        moved = true;
+      }
+    }
+    for (const r of rects) r.x = Math.max(32, Math.min(1248 - r.w, r.x));
+    if (!moved) break;
+  }
+  for (const r of rects) drawPlate(ctx, state, r.u, r);
   ctx.textAlign = 'center';
   for (const f of state.floaters) {
     ctx.globalAlpha = Math.max(0, 1 - f.age / 1400);
@@ -52,24 +76,24 @@ function drawUnit(ctx, state, u, t) {
   ctx.restore();
 }
 
-function drawPlate(ctx, state, u) {
+function drawPlate(ctx, state, u, rect) {
   const { px, py } = { px: u.px, py: u.py };
   const s = u.boss ? 1.72 : 1.32;
   // name plate + HP
-  const w = u.boss ? 104 : 80;
+  const w = rect.w, lx = rect.x, ly = rect.y, cx = lx + w / 2;
   ctx.fillStyle = 'rgba(5,8,16,0.92)';
-  ctx.fillRect(px - w / 2, py + 27 * s, w, 19);
+  ctx.fillRect(lx, ly, w, 18);
   ctx.strokeStyle = u.team === 'hero' ? COLORS.hero : COLORS.enemy; ctx.lineWidth = 1.8;
-  ctx.strokeRect(px - w / 2, py + 27 * s, w, 19);
-  ctx.fillStyle = '#0d1524'; ctx.fillRect(px - w / 2 + 2, py + 27 * s + 13, w - 4, 5);
+  ctx.strokeRect(lx, ly, w, 18);
+  ctx.fillStyle = '#0d1524'; ctx.fillRect(lx + 2, ly + 12, w - 4, 5);
   ctx.fillStyle = u.hp / u.maxHp > 0.35 ? COLORS.good : COLORS.bad;
-  ctx.fillRect(px - w / 2 + 2, py + 27 * s + 13, (w - 4) * Math.max(0, u.hp / u.maxHp), 5);
-  ctx.fillStyle = '#ffffff'; ctx.font = `900 ${u.boss ? 12.5 : 11.5}px system-ui, sans-serif`; ctx.textAlign = 'center';
-  ctx.fillText(`${u.name} ${u.hp}/${u.maxHp}`, px, py + 27 * s + 11);
-  if (u.boss) { ctx.fillStyle = '#8a1420'; ctx.fillRect(px - 34, py - 52 * s, 68, 17);
-    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 2; ctx.strokeRect(px - 34, py - 52 * s, 68, 17);
+  ctx.fillRect(lx + 2, ly + 12, (w - 4) * Math.max(0, u.hp / u.maxHp), 5);
+  ctx.fillStyle = '#ffffff'; ctx.font = `900 ${u.boss ? 11.5 : 11}px system-ui, sans-serif`; ctx.textAlign = 'center';
+  ctx.fillText(`${u.boss?'TYRANT':u.name} ${u.hp}/${u.maxHp}`, cx, ly + 10.5);
+  if (u.boss) { ctx.fillStyle = '#8a1420'; ctx.fillRect(px - 30, py - 50 * s, 60, 16);
+    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 2; ctx.strokeRect(px - 30, py - 50 * s, 60, 16);
     ctx.fillStyle = '#ffd24d'; ctx.font = '900 11px system-ui';
-    ctx.fillText('☠ BOSS', px, py - 52 * s + 13); }
+    ctx.fillText('☠ BOSS', px, py - 50 * s + 12); }
   if (u.team === 'hero' && state.phase === 'player') {
     for (let i = 0; i < 2; i++) {
       ctx.fillStyle = i < u.ap ? COLORS.gold : 'rgba(255,255,255,0.25)';

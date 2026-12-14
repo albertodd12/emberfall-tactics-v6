@@ -72,6 +72,8 @@ const HERO_ICONS = { defender: '🛡', mage: '✦', support: '🧱', archer: '�
 export function drawSidePanel(ctx, state) {
   // v9 command deck: objective | 8-hero strip + ability chips | unit + buttons
   panel(ctx, 14, 610, VIEW_W - 28, 102);
+  ctx.strokeStyle = 'rgba(201,138,61,0.45)'; ctx.lineWidth = 1.6; // v11 deck gutters
+  for (const gx of [444, 860]) { ctx.beginPath(); ctx.moveTo(gx, 620); ctx.lineTo(gx, 702); ctx.stroke(); }
   const heroes = state.units.filter(u => u.team === 'hero' && u.alive).length;
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive).length;
   text(ctx, `★ ${state.map.title.toUpperCase()}`, 30, 634, 14, COLORS.muted, 'left', 900);
@@ -118,9 +120,9 @@ export function drawSidePanel(ctx, state) {
   }
   if (state.preview) {
     const p = state.preview;
-    ctx.fillStyle='rgba(90,16,32,0.94)'; roundRect(ctx,390,546,500,58,12); ctx.fill();
+    ctx.fillStyle='rgba(90,16,32,0.94)'; roundRect(ctx,420,548,440,54,12); ctx.fill();
     ctx.strokeStyle=COLORS.enemy; ctx.lineWidth=3; ctx.stroke();
-    text(ctx, `⚔ ${p.attacker.name} → ${p.target.name}   ${p.bd.chance}% HIT · DMG ${p.bd.damage}${p.bd.kills?' LETHAL!':''}`, 640, 572, 19, '#ffffff', 'center', 900);
+    text(ctx, `⚔ ${p.attacker.name} → ${p.target.name}   ${p.bd.chance}% HIT · DMG ${p.bd.damage}${p.bd.kills?' LETHAL!':''}`, 640, 572, 17.5, '#ffffff', 'center', 900);
     text(ctx, p.bd.coverSmash ? '💥 SMASH COVER — remove their -25 barricade cover!' : p.bd.flanked ? '⚡ FLANKED +20 — cover negated, ambush damage!' : 'Click target to strike', 640, 594, 14, COLORS.gold, 'center', 900);
   }
   // buttons row inside deck right-bottom is drawn by drawButtons at fixed deck slots
