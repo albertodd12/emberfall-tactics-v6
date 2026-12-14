@@ -106,7 +106,7 @@ export function drawTerrain(ctx, state, t) {
     const cx=BOARD_X+6*TILE_W, cy=BOARD_Y+by*TILE_H;
     ctx.fillStyle='rgba(26,10,30,0.88)'; roundRect(ctx,cx-78,cy-15,156,22,7); ctx.fill();
     ctx.strokeStyle='#ffd24d'; ctx.lineWidth=2; ctx.stroke();
-    ctx.fillStyle='#ffd24d'; ctx.fillText(label,cx,cy);
+    ctx.fillStyle='#ffd24d'; ctx.fillText(label,cx,cy); ctx.fillStyle='#e0703a'; ctx.font='900 26px system-ui'; ctx.fillText('››',cx-104,cy+2); ctx.fillText('‹‹',cx+104,cy+2); ctx.font='900 13px system-ui';
   }
   ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 4;
   roundRect(ctx, BOARD_X - 2, BOARD_Y - 2, COLS * TILE_W + 4, ROWS * TILE_H + 4, 10); ctx.stroke();
@@ -311,8 +311,8 @@ export function drawOverlays(ctx, state, t) {
 export function drawPreviewMarkers(ctx, state) {
   if (state.preview) { // big target reticle + flank arrows: the fun, visible
     const t = state.preview.target, c = tileCenter(t.x, t.y);
-    ctx.strokeStyle = '#ff5a4e'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(c.px, c.py, 30, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#ff5a4e'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(c.px, c.py, 36, 0, 7); ctx.stroke(); ctx.font='900 34px system-ui'; ctx.fillStyle='#ff5a4e'; ctx.textAlign='center'; ctx.fillText('✕',c.px,c.py+12);
     for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
       ctx.beginPath(); ctx.moveTo(c.px + dx * 38, c.py + dy * 38);
       ctx.lineTo(c.px + dx * 26, c.py + dy * 26); ctx.stroke();
