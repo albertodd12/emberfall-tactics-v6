@@ -15,14 +15,14 @@ function midBattle(state) {
   place(state, 'archer', 1, 2, 22);
   place(state, 'fighter', 1, 6, 28);
   place(state, 'spear2', 4, 7, 27);
-  place(state, 'spear', 3, 8, 27);
+  place(state, 'spear', 2, 8, 27);
   const vex = place(state, 'assassin', 6, 7, 21);
   vex.aboard = true;
   state.boat.x = 6; state.boat.y = 7; state.boat.passenger = vex; state.boat.ap = 0;
   const foes = state.units.filter(u => u.team === 'enemy');
   const spots = [[9, 1, 18], [10, 4, 15], [9, 6, 18], [8, 4, 12], [10, 7, 15], [8, 0, 18], [10, 2, 38]];
   foes.forEach((u, i) => { const [x, y, hp] = spots[i]; u.x = x; u.y = y; u.hp = hp; u.alive = true; });
-  state.turn = 3;
+  state.turn = 3; state.coach = 3; state.momentum = 68;
   state.stats = { dealt: 47, taken: 19, kills: 0, misses: 1 };
   state.log = [
     'Bram the Defender holds the middle bridge.',
@@ -54,7 +54,7 @@ export function stageShot(state, name, api) {
     state.log.push('Vex rides the boat below — land and flank!');
     state.cursor = { x: 6, y: 7 };
   } else if (name === 'enemy') {
-    state.phase = 'enemy'; state.coach = 3;
+    state.phase = 'enemy'; state.coach = 3; state.momentum = 34;
     state.reach = null; state.rangeTiles = null; state.preview = null;
     const brute = state.units.find(u => u.key === 'brute');
     brute.x = 6; brute.y = 4;
@@ -71,7 +71,7 @@ export function stageShot(state, name, api) {
     place(state, 'fighter', 10, 1, 19);
     place(state, 'assassin', 9, 3, 21);
     place(state, 'spear', 7, 7, 27);
-    state.turn = 7; state.coach = 3; state.endReason = 'RIVER HELD — objective complete';
+    state.turn = 7; state.coach = 3; state.momentum = 100; state.endReason = 'RIVER HELD — objective complete';
     state.stats = { dealt: 148, taken: 41, kills: 7, misses: 3 };
     state.phase = 'won';
     state.log.push('Pip rings the Bell — Vex\'s boat flank won it!');

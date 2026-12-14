@@ -6,7 +6,7 @@ import { turnOrder } from './units.js';
 import { terrainAt } from './maps.js';
 
 function panel(ctx, x, y, w, h) {
-  ctx.fillStyle = 'rgba(18,30,52,0.94)';
+  ctx.fillStyle = 'rgba(36,18,46,0.96)';
   roundRect(ctx, x, y, w, h, 12); ctx.fill();
   ctx.strokeStyle = COLORS.panelEdge; ctx.lineWidth = 2; ctx.stroke();
 }
@@ -17,14 +17,20 @@ function text(ctx, s, x, y, size, color = COLORS.text, align = 'left', weight = 
 
 export function drawTopBar(ctx, state) {
   panel(ctx, 14, 10, VIEW_W - 28, 80);
-  text(ctx, 'EMBERFALL TACTICS', 30, 40, 25, COLORS.gold, 'left', 900);
-  text(ctx, state.map.title, 30, 64, 14, COLORS.muted);
+  text(ctx, '🔥 EMBERFALL SIEGE', 28, 42, 29, COLORS.gold, 'left', 900);
+  text(ctx, 'Two bridges. One boat. Flank or fall.', 30, 66, 14.5, '#ffd9b0');
   text(ctx, `TURN ${state.turn}/30`, 352, 40, 21, '#ffffff', 'left', 900);
   text(ctx, state.phase === 'player' ? 'YOUR MOVE' : state.phase === 'enemy' ? 'ENEMY PHASE' : '',
     352, 64, 13, state.phase === 'player' ? COLORS.hero : COLORS.enemy, 'left', 900);
   text(ctx, state.turn >= 25 ? '⚠ SUDDEN DEATH ACTIVE' : `SUDDEN DEATH IN ${25 - state.turn} · BOAT ${state.boat.ap}/1`, 352, 82, 11, state.turn >= 25 ? '#ff5a4e' : COLORS.gold, 'left', 900);
   // turn-order ribbon: speed order, heroes blue, enemies red, active ringed
   text(ctx, 'TURN ORDER →', 500, 32, 12, COLORS.muted, 'left', 900);
+  const mom = state.momentum ?? 0;
+  text(ctx, mom>=100?'⚡ MOMENTUM FULL +6!':'⚡ MOMENTUM', 928, 86, 11, mom>=100?'#5cffa6':COLORS.gold, 'left', 900);
+  ctx.fillStyle='#14081c'; roundRect(ctx,1032,76,220,11,5); ctx.fill();
+  const mg=ctx.createLinearGradient(1032,0,1252,0); mg.addColorStop(0,'#ff9d3c'); mg.addColorStop(1,'#ff4d8d');
+  ctx.fillStyle=mg; if(mom>0){roundRect(ctx,1032,76,220*Math.min(1,mom/100),11,5); ctx.fill();}
+  ctx.strokeStyle=COLORS.gold; ctx.lineWidth=1.5; roundRect(ctx,1032,76,220,11,5); ctx.stroke();
   const order = turnOrder(state.units);
   order.forEach((u, i) => {
     const x = 500 + i * 44, y = 58;
@@ -39,37 +45,32 @@ export function drawTopBar(ctx, state) {
 }
 
 export function drawSidePanel(ctx, state) {
-  panel(ctx, PANEL_X, 104, PANEL_W, 502);
-  const x = PANEL_X + 18, w = PANEL_W - 36;
-  text(ctx, '★ OBJECTIVE', x, 132, 13, COLORS.gold, 'left', 900);
-  wrapText(ctx, state.map.objective, x, 154, w, 16, '#ffffff');
+  // v7: full-width command deck under a wide battlefield (no side panel)
+  panel(ctx, 14, 624, VIEW_W - 28, 88);
   const heroes = state.units.filter(u => u.team === 'hero' && u.alive).length;
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive).length;
-  text(ctx, `Heroes standing ${heroes}/8`, x, 196, 14, COLORS.hero);
-  text(ctx, `Enemies left ${foes}`, x + 196, 196, 14, COLORS.enemy);
-  ctx.fillStyle='#0d1524'; roundRect(ctx,x,202,w,8,4); ctx.fill();
-  ctx.fillStyle=COLORS.gold; roundRect(ctx,x,202,w*Math.max(0,1-foes/7),8,4); ctx.fill();
-  drawSteps(ctx, state, x, 216, w);
-  if (state.coach < 3 && state.phase === 'player') {
-    const coachLines = ['STEP 1/3 — Move a hero (blue). Hold the river!', 'STEP 2/3 — Sail the boat below: flank 1x/turn!', 'STEP 3/3 — Attack a flanked foe: kill-shot!'];
-    ctx.fillStyle = 'rgba(138,90,29,0.92)'; roundRect(ctx, x, 260, w, 30, 8); ctx.fill();
-    text(ctx, coachLines[state.coach] + '  [G skip]', x + w/2, 280, 13.5, '#ffffff', 'center', 900);
-  }
+  text(ctx, '★ HOLD THE RIVER', 30, 650, 15, COLORS.gold, 'left', 900);
+  text(ctx, `Heroes ${heroes}/8 · Enemies ${foes}`, 30, 672, 14, '#ffffff', 'left', 900);
+  text(ctx, '⛵ Boat flank 1x/turn · ⚡ Flank = Momentum', 30, 694, 12.5, COLORS.muted, 'left', 700);
+  drawSteps(ctx, state, 300, 640, 360);
   const u = state.selected ?? state.hoverUnit;
-  if (u) drawUnitCard(ctx, state, u, x, state.coach < 3 && state.phase === 'player' ? 304 : 268, w);
-  else text(ctx, '👆 Click a hero to command them.', x, 286, 17, '#ffffff');
-
-  const py = state.coach < 3 && state.phase === 'player' ? 452 : 424;
-  if (state.preview) drawPreview(ctx, state, x, py, w);
-  else drawLegend(ctx, x, py, w);
-
-  drawButtons(ctx, state, x, 522, w);
-  // combat log
-  panel(ctx, PANEL_X, 616, PANEL_W, 92);
-  text(ctx, 'BATTLE LOG', x, 640, 12, COLORS.gold, 'left', 900);
-  state.log.slice(-3).forEach((line, i) =>
-    text(ctx, line.slice(0, 52), x, 662 + i * 17, 13, i === 2 ? '#ffffff' : COLORS.muted, 'left', 600));
-  text(ctx, 'Tab hero · Arrows cursor · Enter act · E end turn · M sound', 26, 706, 13, COLORS.muted, 'left', 600);
+  if (u) {
+    ctx.fillStyle = u.cloak; roundRect(ctx, 682, 640, 52, 52, 10); ctx.fill();
+    ctx.strokeStyle = u.team === 'hero' ? COLORS.hero : COLORS.enemy; ctx.lineWidth = 3; ctx.stroke();
+    text(ctx, u.name.slice(0,2).toUpperCase(), 708, 673, 19, '#ffffff', 'center', 900);
+    text(ctx, `${u.name} — ${u.title}`, 746, 654, 18, '#ffffff', 'left', 900);
+    text(ctx, `HP ${u.hp}/${u.maxHp} · Move ${u.move} · Dmg ${u.dmg}`, 746, 676, 13.5, COLORS.muted);
+    text(ctx, u.team==='hero' ? `${u.ability.name}${u.cd?` in ${u.cd}`:' READY'} · AP ${u.ap}/2` : (u.boss?'Boss — guards the Bell':'Red ring: click to attack'), 746, 696, 13, COLORS.good, 'left', 900);
+  }
+  if (state.preview) {
+    const p = state.preview;
+    ctx.fillStyle='rgba(90,16,32,0.94)'; roundRect(ctx,390,556,500,58,12); ctx.fill();
+    ctx.strokeStyle=COLORS.enemy; ctx.lineWidth=3; ctx.stroke();
+    text(ctx, `⚔ ${p.attacker.name} → ${p.target.name}   ${p.bd.chance}% HIT · DMG ${p.bd.damage}${p.bd.kills?' LETHAL!':''}`, 640, 582, 19, '#ffffff', 'center', 900);
+    text(ctx, p.bd.flanked?'⚡ FLANKED +20 — ASSASSIN AMBUSH, no counter!':'Click target to strike', 640, 604, 14, COLORS.gold, 'center', 900);
+  }
+  // buttons row inside deck right-bottom is drawn by drawButtons at fixed deck slots
+  drawButtons(ctx, state, 1010, 640, 240);
 }
 
 function drawSteps(ctx, state, x, y, w) {
@@ -155,17 +156,15 @@ function drawButtons(ctx, state, x, y, w) {
   const defs = [
     { id: 'ability', label: u?.ability ? `✦ ${u.ability.name}` : '✦ Ability', enabled: !!u && u.team === 'hero' && u.ap > 0 && u.cd === 0 && state.phase === 'player' },
     { id: 'wait', label: '◷ Wait', enabled: !!u && u.team === 'hero' && u.ap > 0 && state.phase === 'player' },
-    { id: 'end', label: '▶ END TURN', enabled: state.phase === 'player' },
+    { id: 'end', label: '▶ END', enabled: state.phase === 'player' },
   ];
   defs.forEach((d, i) => {
-    const bw = i === 2 ? w : (w - 10) / 2;
-    const bx = i === 2 ? x : x + i * (bw + 10);
-    const by = i === 2 ? y + 46 : y;
-    ctx.fillStyle = d.enabled ? (i === 2 ? '#8a5a1d' : '#2456a6') : '#26334c';
-    roundRect(ctx, bx, by, bw, 40, 10); ctx.fill();
+    const bw = i === 0 ? 118 : 58, bx = x + [0,126,192][i];
+    ctx.fillStyle = d.enabled ? (i === 2 ? '#b06a1d' : '#2456a6') : '#26334c';
+    roundRect(ctx, bx, y + 8, bw, 52, 10); ctx.fill();
     ctx.strokeStyle = d.enabled ? COLORS.gold : COLORS.panelEdge; ctx.lineWidth = 2; ctx.stroke();
-    text(ctx, d.label, bx + bw / 2, by + 26, 16, d.enabled ? '#ffffff' : COLORS.muted, 'center', 900);
-    state.buttons.push({ ...d, x: bx, y: by, w: bw, h: 40 });
+    text(ctx, d.label, bx + bw / 2, y + 40, i===0?14:15, d.enabled ? '#ffffff' : COLORS.muted, 'center', 900);
+    state.buttons.push({ ...d, x: bx, y: y + 8, w: bw, h: 52 });
   });
 }
 
@@ -183,7 +182,7 @@ function wrapText(ctx, s, x, y, w, size, color) {
 export function drawTitle(ctx, state) {
   ctx.fillStyle = 'rgba(6,10,18,0.72)'; ctx.fillRect(0, 0, VIEW_W, 720);
   panel(ctx, 290, 120, 700, 470);
-  text(ctx, 'EMBERFALL TACTICS', 640, 196, 52, COLORS.gold, 'center', 900);
+  text(ctx, '🔥 EMBERFALL SIEGE', 640, 196, 56, COLORS.gold, 'center', 900);
   text(ctx, 'Siege of the Drowned Bell', 640, 232, 24, '#ffffff', 'center');
   const lines = [
     'Eight heroes. A river, two bridges, one little boat.',

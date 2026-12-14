@@ -20,7 +20,7 @@ export function drawUnits(ctx, state, t) {
 function drawUnit(ctx, state, u, t) {
   const { px, py } = { px: u.px, py: u.py };
   const bob = Math.sin(t / 380 + u.id * 1.7) * 1.6;
-  const s = u.boss ? 1.5 : 1.14;
+  const s = u.boss ? 1.85 : 1.42;
   const spent = u.team === 'hero' && u.ap <= 0 && state.phase === 'player';
   // shadow + team ring
   ctx.fillStyle = 'rgba(0,0,0,0.38)';
@@ -42,13 +42,13 @@ function drawUnit(ctx, state, u, t) {
   drawFigure(ctx, u);
   ctx.restore();
   // name plate + HP
-  const w = u.boss ? 86 : 62;
+  const w = u.boss ? 96 : 72;
   ctx.fillStyle = 'rgba(8,14,24,0.82)';
   ctx.fillRect(px - w / 2, py + 27 * s, w, 17);
   ctx.fillStyle = '#0d1524'; ctx.fillRect(px - w / 2 + 2, py + 27 * s + 12, w - 4, 4);
   ctx.fillStyle = u.hp / u.maxHp > 0.35 ? COLORS.good : COLORS.bad;
   ctx.fillRect(px - w / 2 + 2, py + 27 * s + 12, (w - 4) * Math.max(0, u.hp / u.maxHp), 4);
-  ctx.fillStyle = '#ffffff'; ctx.font = `bold ${u.boss ? 11 : 10}px system-ui, sans-serif`; ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff'; ctx.font = `900 ${u.boss ? 12 : 11}px system-ui, sans-serif`; ctx.textAlign = 'center';
   ctx.fillText(`${u.name} ${u.hp}`, px, py + 27 * s + 10);
   if (u.team === 'hero' && state.phase === 'player') {
     for (let i = 0; i < 2; i++) {

@@ -24,7 +24,7 @@ const state = {
   reach: null, rangeTiles: null, hoverPath: null, preview: null,
   log: [], floaters: [], projectiles: [], buttons: [], walls: new Set(),
   boat: { key: 'boat', name: 'Boat', x: 5, y: 8, px: 0, py: 0, ap: 1, move: 6, passenger: null }, boatSelected: false,
-  stats: { dealt: 0, taken: 0, kills: 0, misses: 0 }, rng: makeRng(seed), coach: 0, overlay: true, endReason: '',
+  stats: { dealt: 0, taken: 0, kills: 0, misses: 0 }, rng: makeRng(seed), coach: 0, overlay: true, endReason: '', momentum: 0,
 };
 
 function log(line) { state.log.push(line); if (state.log.length > 30) state.log.shift(); }
@@ -53,7 +53,7 @@ function startMap(index) {
   state.walls = new Set(); state.boatSelected = false;
   const [bx, by] = state.map.boat ?? [5, 8];
   state.boat = { key: 'boat', name: 'Boat', x: bx, y: by, px: 0, py: 0, ap: 1, move: 6, passenger: null };
-  state.stats = { dealt: 0, taken: 0, kills: 0, misses: 0 }; state.coach = 0; state.endReason = '';
+  state.stats = { dealt: 0, taken: 0, kills: 0, misses: 0 }; state.coach = 0; state.endReason = ''; state.momentum = 0;
   state.log = [`${state.map.title} — ${state.map.objective}.`];
   snapPixels();
   selectUnit(state.units.find(u => u.key === 'defender'));
@@ -122,7 +122,11 @@ function applyHit(attacker, target, result) {
 function heroAttack(hero, target, opts = {}) {
   if (hero.ap <= 0) return;
   hero.ap--; state.preview = null; if (state.coach < 3) state.coach = 3;
+  const flanked = isFlanked(state.units, target, 'hero');
+  if (state.momentum >= 100 && !opts.bonusDamage) { opts = { ...opts, bonusDamage: 6 }; state.momentum = 0; floater(hero, '⚡ MOMENTUM +6!', '#5cffa6', 26); log('Momentum unleashed: +6 damage!'); }
   const result = resolveAttack(state, hero, target, opts);
+  if (result.hit && flanked) { state.momentum = Math.min(100, state.momentum + 34); log(`Flank! Momentum ${state.momentum}/100.`); }
+  if (result.killed) state.momentum = Math.min(100, state.momentum + 34);
   applyHit(hero, target, result);
   if (target.alive && result.breakdown.counter > 0 && hero.alive) {
     const back = resolveAttack(state, target, hero);

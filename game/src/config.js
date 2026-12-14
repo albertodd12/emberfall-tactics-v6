@@ -3,15 +3,15 @@ export const VIEW_W = 1280;
 export const VIEW_H = 720;
 export const COLS = 12;
 export const ROWS = 9;
-export const TILE_W = 68;
-export const TILE_H = 61;
-export const BOARD_X = 26;
-export const BOARD_Y = 104;
+export const TILE_W = 102;
+export const TILE_H = 58;
+export const BOARD_X = 28;
+export const BOARD_Y = 96;
 export const PANEL_X = 866;
 export const PANEL_W = 388;
 
 export const COLORS = {
-  ink: '#101827', panel: '#16233a', panelEdge: '#3d5a80', gold: '#f2c14e',
+  ink: '#1a0f1e', panel: '#241430', panelEdge: '#c98a3d', gold: '#ffd24d',
   hero: '#39c2ff', enemy: '#ff5a4e', move: 'rgba(56,214,255,0.42)',
   range: 'rgba(255,72,60,0.30)', heal: 'rgba(92,255,170,0.35)',
   text: '#f4f7ff', muted: '#a9bdd8', good: '#5cffa6', bad: '#ff7a6b',

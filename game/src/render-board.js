@@ -5,7 +5,7 @@ import { terrainChar } from './maps.js';
 
 export function drawBackdrop(ctx, t) {
   const g = ctx.createLinearGradient(0, 0, 0, 720);
-  g.addColorStop(0, '#1b2a4a'); g.addColorStop(0.55, '#132238'); g.addColorStop(1, '#0b1220');
+  g.addColorStop(0, '#3b1d4e'); g.addColorStop(0.38, '#8a3b5e'); g.addColorStop(0.62, '#e8875a'); g.addColorStop(1, '#1a0f1e');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
   for (let i = 0; i < 70; i++) { // drifting embers
     const x = (hashNoise(i, 3) * 1280 + t * 0.008 * (1 + hashNoise(i, 4))) % 1280;
@@ -13,6 +13,14 @@ export function drawBackdrop(ctx, t) {
     ctx.fillStyle = `rgba(255,${150 + (i % 60)},60,${0.12 + hashNoise(i, 6) * 0.3})`;
     ctx.beginPath(); ctx.arc(x, y < 0 ? y + 720 : y, 1.4 + hashNoise(i, 7) * 2, 0, 7); ctx.fill();
   }
+  // dawn sun + mountain silhouettes + clouds (v7 cinematic sky)
+  const sun=ctx.createRadialGradient(430,86,8,430,86,190); sun.addColorStop(0,'rgba(255,236,170,0.95)'); sun.addColorStop(0.25,'rgba(255,170,90,0.55)'); sun.addColorStop(1,'rgba(255,140,80,0)');
+  ctx.fillStyle=sun; ctx.fillRect(180,0,560,300);
+  ctx.fillStyle='#ffe9a8'; ctx.beginPath(); ctx.arc(430,86,34,0,7); ctx.fill();
+  ctx.fillStyle='rgba(43,20,64,0.88)';
+  ctx.beginPath(); ctx.moveTo(0,104); for(let i=0;i<=16;i++){ctx.lineTo(i*80,104-((i*37)%53)-18);} ctx.lineTo(1280,104); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(255,220,200,0.20)';
+  for(let i=0;i<7;i++){const cx=(hashNoise(i,31)*1280+t*0.01*(1+i*0.2))%1400-60,cy=22+hashNoise(i,32)*58;ctx.beginPath();ctx.ellipse(cx,cy,74,13,0,0,7);ctx.ellipse(cx+42,cy+5,52,10,0,0,7);ctx.fill();}
   // island drop shadow
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   roundRect(ctx, BOARD_X - 8, BOARD_Y + 14, COLS * TILE_W + 16, ROWS * TILE_H + 16, 18); ctx.fill();
@@ -23,9 +31,9 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-const BASE = { '.': ['#4a7744', '#527d49'], F: ['#2c5a38', '#336341'], H: ['#866842', '#90704a'],
-  '~': ['#1d4e6e', '#21587c'], '=': ['#8a6844', '#94704a'], R: ['#6b6f66', '#74786e'],
-  B: ['#7a6a4a', '#857452'], S: ['#6e5a3a', '#786442'] };
+const BASE = { '.': ['#3f7d3a', '#57a047'], F: ['#1e5c34', '#2a7a44'], H: ['#9a743e', '#b08a4c'],
+  '~': ['#0e6e8c', '#14a0c4'], '=': ['#c9a86a', '#e0c084'], R: ['#7a6a72', '#8d7d84'],
+  B: ['#a8894a', '#c4a55c'], S: ['#8a6a3a', '#a07c44'] };
 
 export function drawTerrain(ctx, state, t) {
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
@@ -89,7 +97,18 @@ export function drawTerrain(ctx, state, t) {
     ctx.strokeStyle = 'rgba(10,18,30,0.35)'; ctx.lineWidth = 1;
     ctx.strokeRect(px + 0.5, py + 0.5, TILE_W - 1, TILE_H - 1);
   }
-  ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 3;
+  // v7: east bank is ash-scorched, west bank dawn-green; zone + bridge banners
+  const eg=ctx.createLinearGradient(BOARD_X+7*TILE_W,0,BOARD_X+12*TILE_W,0);
+  eg.addColorStop(0,'rgba(120,30,40,0)'); eg.addColorStop(1,'rgba(120,25,35,0.42)');
+  ctx.fillStyle=eg; ctx.fillRect(BOARD_X+7*TILE_W,BOARD_Y,5*TILE_W,ROWS*TILE_H);
+  ctx.font='900 13px system-ui'; ctx.textAlign='center';
+  for(const [label,by] of [['⚑ NORTH BRIDGE',1],['⚑ MIDDLE BRIDGE',4]]){
+    const cx=BOARD_X+6*TILE_W, cy=BOARD_Y+by*TILE_H;
+    ctx.fillStyle='rgba(26,10,30,0.88)'; roundRect(ctx,cx-78,cy-15,156,22,7); ctx.fill();
+    ctx.strokeStyle='#ffd24d'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='#ffd24d'; ctx.fillText(label,cx,cy);
+  }
+  ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 4;
   roundRect(ctx, BOARD_X - 2, BOARD_Y - 2, COLS * TILE_W + 4, ROWS * TILE_H + 4, 10); ctx.stroke();
 }
 function drawWater(ctx, px, py, x, y, t) {
@@ -151,7 +170,7 @@ export function drawWalls(ctx, state) {
 }
 export function drawBoat(ctx, state, t) {
   const b = state.boat; if (!b) return;
-  const px = b.px, py = b.py + Math.sin(t / 520) * 2.4; // alive: bobbing hull
+  const px = b.px, py = b.py + Math.sin(t / 520) * 2.4; ctx.save(); ctx.translate(px,py); ctx.scale(1.55,1.55); ctx.translate(-px,-py); // v7 big boat
   ctx.strokeStyle = 'rgba(200,240,255,0.7)'; ctx.lineWidth = 2.4; // wake rings
   for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(px, py + 16, 34 + i * 10 + Math.sin(t/400+i)*3, 8 + i * 3, 0, 0, 7); ctx.stroke(); }
   if (state.boatSelected) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.4;
@@ -177,7 +196,7 @@ export function drawBoat(ctx, state, t) {
     ctx.fillStyle = '#f0c8a0'; ctx.beginPath(); ctx.arc(px + 14, py - 24, 6.4, 0, 7); ctx.fill(); }
   ctx.fillStyle = 'rgba(8,14,24,0.85)'; ctx.fillRect(px - 52, py + 24, 104, 16);
   ctx.fillStyle = '#ffffff'; ctx.font = '900 10.5px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText(b.passenger ? `⛵ ${b.passenger.name} aboard` : '⛵ BOAT — click to board', px, py + 35);
+  ctx.fillText(b.passenger ? `⛵ ${b.passenger.name} aboard` : '⛵ BOAT — click to board', px, py + 35); ctx.restore();
 }
 function drawHill(ctx, px, py, x, y) {
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
