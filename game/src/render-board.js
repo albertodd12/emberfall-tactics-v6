@@ -113,18 +113,11 @@ export function drawTerrain(ctx, state, t) {
   ctx.fillStyle=wg; ctx.fillRect(BOARD_X,BOARD_Y,5*TILE_W,ROWS*TILE_H);
   ctx.font='900 13px system-ui'; ctx.textAlign='center';
   const bridgeRows=[...new Set(state.map.grid.map((row,y)=>row.includes('=')?y:-1).filter(y=>y>=0))];
-  for(const [bi,by] of bridgeRows.entries()){ const label=bi===0?'⚑ BRIDGE 1':'⚑ BRIDGE 2';
+  for(const [bi,by] of bridgeRows.entries()){ const label=bi===0?'⚑ 1':'⚑ 2';
     const cx=BOARD_X+6*TILE_W-42, cy=BOARD_Y+by*TILE_H;
-    ctx.fillStyle='rgba(26,10,30,0.88)'; roundRect(ctx,cx-66,cy-15,132,22,7); ctx.fill();
+    ctx.fillStyle='rgba(26,10,30,0.88)'; roundRect(ctx,cx-30,cy-15,60,22,7); ctx.fill();
     ctx.strokeStyle='#ffd24d'; ctx.lineWidth=2; ctx.stroke();
     ctx.fillStyle='#ffd24d'; ctx.fillText(label,cx,cy); ctx.fillStyle='#e0703a'; ctx.font='900 26px system-ui'; ctx.fillText('››',cx-92,cy+2); ctx.fillText('‹‹',cx+92,cy+2); ctx.font='900 13px system-ui';
-  }
-  { // L5 river identity chip, centred on the 2-wide channel
-    const rx = BOARD_X + 6 * TILE_W, ry = BOARD_Y + Math.floor(ROWS / 2) * TILE_H + 8;
-    ctx.fillStyle = 'rgba(4,24,44,0.88)'; roundRect(ctx, rx - 62, ry - 12, 124, 20, 7); ctx.fill();
-    ctx.strokeStyle = '#39c2ff'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#bfe9ff'; ctx.font = '900 12px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText('≋ RIVER 2-WIDE ≋', rx, ry + 2);
   }
   ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 4;
   roundRect(ctx, BOARD_X - 2, BOARD_Y - 2, COLS * TILE_W + 4, ROWS * TILE_H + 4, 10); ctx.stroke();
@@ -232,11 +225,11 @@ export function drawCoverLabels(ctx, state) {
     const ly = py - 16;
     if (north) { ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(lx + 52, ly + 17); ctx.lineTo(cx - 6, py + 12); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(5,8,16,0.94)'; ctx.fillRect(lx - 56, ly, 112, 17);
-    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 1.6; ctx.strokeRect(lx - 56, ly, 112, 17);
+    ctx.fillStyle = 'rgba(5,8,16,0.94)'; ctx.fillRect(lx - 42, ly, 84, 17);
+    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 1.6; ctx.strokeRect(lx - 42, ly, 84, 17);
     ctx.fillStyle = c.hp < c.maxHp ? '#ffb84d' : '#ffffff';
     ctx.font = '900 11px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText(`🧱 COVER -25 · ${c.hp}/${c.maxHp}`, lx, ly + 13);
+    ctx.fillText(`🧱 -25 · ${c.hp}`, lx, ly + 13);
     const pipY = north ? ly + 19 : base + 1;
     for (let i = 0; i < 4; i++) { // L5 health pips (each = 3 HP of 12)
       ctx.fillStyle = c.hp > i * 3 ? '#ffd24d' : 'rgba(255,255,255,0.18)';
@@ -260,7 +253,7 @@ export function drawBoat(ctx, state, t) {
     ctx.beginPath(); ctx.moveTo(land.px + 8, land.py - 14); ctx.lineTo(land.px - 16, land.py - 30);
     ctx.lineTo(land.px - 10, land.py - 4); ctx.closePath(); ctx.fill();
     ctx.font = '900 13px system-ui'; ctx.textAlign = 'center';
-    const label = '⛵ BOAT FLANK 1x →';
+    const label = '⛵ FLANK 1x →';
     const tw = ctx.measureText(label).width + 18; const lx = land.px - 48, ly = my + 22;
     ctx.fillStyle = 'rgba(5,16,32,0.92)'; roundRect(ctx, lx - tw / 2, ly, tw, 22, 8); ctx.fill();
     ctx.strokeStyle = '#39c2ff'; ctx.lineWidth = 2; ctx.stroke();
@@ -291,9 +284,9 @@ export function drawBoat(ctx, state, t) {
   ctx.beginPath(); ctx.moveTo(px - 18, py - 2); ctx.lineTo(px - 34, py + 14); ctx.stroke();
   if (b.passenger) { ctx.fillStyle = b.passenger.color; ctx.beginPath(); ctx.arc(px + 14, py - 16, 9, 0, 7); ctx.fill();
     ctx.fillStyle = '#f0c8a0'; ctx.beginPath(); ctx.arc(px + 14, py - 24, 6.4, 0, 7); ctx.fill(); }
-  ctx.fillStyle = 'rgba(8,14,24,0.85)'; ctx.fillRect(px - 52, py + 24, 104, 16);
+  ctx.fillStyle = 'rgba(8,14,24,0.85)'; ctx.fillRect(px - 38, py + 24, 76, 16);
   ctx.fillStyle = '#ffffff'; ctx.font = '900 10.5px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText(b.passenger ? `⛵ ${b.passenger.name} aboard` : '⛵ BOAT — click to board', px, py + 35); ctx.restore();
+  ctx.fillText(b.passenger ? `⛵ ${b.passenger.name}` : '⛵ BOAT', px, py + 35); ctx.restore();
 }
 function drawHill(ctx, px, py, x, y) {
   ctx.fillStyle = 'rgba(0,0,0,0.18)';

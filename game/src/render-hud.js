@@ -43,52 +43,28 @@ function modeChips(ctx, state, x, y, w, h, fs) {
 }
 
 export function drawTopBar(ctx, state) {
+  // v10 SIMPLE: one bar. Title+modes | TURN+objective | boss+stats. No ribbon, no chip row.
   state.buttons = [];
-  panel(ctx, 14, 10, VIEW_W - 28, 80);
-  text(ctx, '🔥 EMBERFALL CAMPAIGN', 28, 38, 20, COLORS.gold, 'left', 900);
-  modeChips(ctx, state, 28, 48, 304, 34, 12.5); // mode choice visible in every shot
-  text(ctx, `TURN ${state.turn}/30`, 352, 40, 21, '#ffffff', 'left', 900);
-  text(ctx, state.phase === 'player' ? 'YOUR MOVE' : state.phase === 'enemy' ? 'ENEMY PHASE' : '',
-    352, 64, 13, state.phase === 'player' ? COLORS.hero : COLORS.enemy, 'left', 900);
-  text(ctx, state.turn >= 25 ? '⚠ SUDDEN DEATH ACTIVE' : `SUDDEN DEATH IN ${25 - state.turn} · BOAT ${state.boat.ap}/1`, 352, 82, 11, state.turn >= 25 ? '#ff5a4e' : COLORS.gold, 'left', 900);
-  // turn-order ribbon: speed order, heroes blue, enemies red, active ringed
-  text(ctx, 'TURN ORDER →', 500, 32, 12, COLORS.muted, 'left', 900);
-  const order = turnOrder(state.units);
-  const step = Math.min(44, 752 / Math.max(1, order.length));
-  order.forEach((u, i) => {
-    const x = 500 + i * step, y = 58, cw = step - 4;
-    ctx.fillStyle = u.cloak;
-    roundRect(ctx, x, y - 17, cw, 34, 8); ctx.fill();
-    ctx.strokeStyle = state.selected === u ? '#ffffff' : u.team === 'hero' ? COLORS.hero : COLORS.enemy;
-    ctx.lineWidth = state.selected === u ? 3.4 : 2; ctx.stroke();
-    text(ctx, u.name.slice(0, 4).toUpperCase(), x + cw / 2, y - 1, 10.5, '#ffffff', 'center', 900);
-    text(ctx, `${u.hp}♥`, x + cw / 2, y + 13, 10, COLORS.muted, 'center');
-    if (u.team === 'hero' && u.ap <= 0) { ctx.fillStyle = 'rgba(8,12,20,0.62)'; roundRect(ctx, x, y - 17, cw, 34, 8); ctx.fill(); }
-  });
-  drawTruthPanel(ctx, state);
-}
-
-// L3 HUD TRUTH PANEL — every chip reads live sim state, nothing staged.
-function drawTruthPanel(ctx, state) {
+  panel(ctx, 14, 8, VIEW_W - 28, 66);
+  text(ctx, '🔥 EMBERFALL', 28, 34, 21, COLORS.gold, 'left', 900);
+  modeChips(ctx, state, 28, 42, 300, 26, 11.5);
+  text(ctx, `TURN ${state.turn}/30`, 352, 42, 30, '#ffffff', 'left', 900);
+  text(ctx, state.phase === 'player' ? '● YOUR MOVE' : state.phase === 'enemy' ? '● ENEMY PHASE' : '',
+    352, 64, 14, state.phase === 'player' ? COLORS.hero : COLORS.enemy, 'left', 900);
   const boss = state.units.find(u => u.boss);
-  const objShort = state.phase === 'won' ? 'DONE ✓' : state.phase === 'lost' ? 'FAILED'
-    : { boss: 'KILL THE TYRANT', bell: 'KILL WARDEN → BELL', rout: 'ROUT EVERY ENEMY',
-        hold: `SURVIVE ${(state.map.holdTurns ?? 6)} TURNS`,
-        smash: `SMASH ${state.smashed}/${state.coverTotal}` }[state.map.win] ?? 'LIVE';
-  const chips = [
-    [`☠ BOSS ${boss ? `${Math.max(0, boss.hp)}/${boss.maxHp}` : '—'}`, '#ff5a4e', 186],
-    [`⏳ SUDDEN DEATH 25${state.turn >= 25 ? ' ACTIVE!' : ` · in ${25 - state.turn}`}`, '#ffb84d', 276],
-    [`★ OBJ: ${state.phase === 'won' || state.phase === 'lost' ? objShort : 'LIVE — ' + objShort}`, '#ffd24d', 330],
-    [`⚡ MOMENTUM ${state.momentum ?? 0}/100`, '#ff8ad8', 220],
-    [`🧱 COVER -25 · ${state.cover?.size ?? 0} LEFT`, '#5cffa6', 208],
-  ];
-  let x = 14; const y = 94, h = 26;
-  for (const [label, color, w] of chips) {
-    ctx.fillStyle = 'rgba(8,10,22,0.94)'; roundRect(ctx, x, y, w, h, 8); ctx.fill();
-    ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.stroke();
-    text(ctx, label, x + w / 2, y + 18, 15.5, '#ffffff', 'center', 900);
-    x += w + 8;
+  const obj = state.phase === 'won' ? '★ OBJECTIVE DONE ✓' : state.phase === 'lost' ? '★ OBJECTIVE FAILED'
+    : '★ ' + ({ boss: 'KILL THE TYRANT', bell: 'KILL WARDEN → RING BELL', rout: 'ROUT EVERY ENEMY',
+        hold: `SURVIVE ${(state.map.holdTurns ?? 6)} TURNS`, smash: `SMASH BARRICADES ${state.smashed}/${state.coverTotal}` }[state.map.win] ?? state.map.objective);
+  text(ctx, obj, 725, 40, 21, COLORS.gold, 'center', 900);
+  text(ctx, objectiveProgress(state), 725, 62, 13, COLORS.muted, 'center', 800);
+  // right cluster: boss HP bar + one stats line (momentum / cover / sudden death)
+  if (boss) {
+    text(ctx, `☠ BOSS ${Math.max(0, boss.hp)}/${boss.maxHp}`, 1252, 32, 17, '#ff7a6b', 'right', 900);
+    ctx.fillStyle = '#0d1524'; roundRect(ctx, 1022, 38, 230, 10, 5); ctx.fill();
+    ctx.fillStyle = '#ff5a4e'; roundRect(ctx, 1022, 38, 230 * Math.max(0, boss.hp / boss.maxHp), 10, 5); ctx.fill();
   }
+  text(ctx, `⚡${state.momentum ?? 0}  🧱${state.cover?.size ?? 0}  ⏳SD ${state.turn >= 25 ? 'NOW!' : 25 - state.turn}`,
+    1252, 64, 14, '#ffffff', 'right', 900);
 }
 
 const HERO_ICONS = { defender: '🛡', mage: '✦', support: '🧱', archer: '🏹',
@@ -98,10 +74,9 @@ export function drawSidePanel(ctx, state) {
   panel(ctx, 14, 610, VIEW_W - 28, 102);
   const heroes = state.units.filter(u => u.team === 'hero' && u.alive).length;
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive).length;
-  text(ctx, `★ ${state.map.title.toUpperCase()}`, 30, 632, 13, COLORS.muted, 'left', 900);
-  text(ctx, state.map.objective, 30, 654, state.map.objective.length > 34 ? 14.5 : 16.5, COLORS.gold, 'left', 900);
-  text(ctx, objectiveProgress(state), 30, 674, 12.5, '#ffffff', 'left', 800);
-  text(ctx, `⚡ FLANK +20 · ⛵ BOAT 1x · Heroes ${heroes}/8 · Foes ${foes}`, 30, 694, 11.5, COLORS.muted, 'left', 800);
+  text(ctx, `★ ${state.map.title.toUpperCase()}`, 30, 634, 14, COLORS.muted, 'left', 900);
+  text(ctx, '1 Pick hero · 2 Blue = move · 3 Red = attack', 30, 660, 16.5, COLORS.gold, 'left', 900);
+  text(ctx, `Heroes ${heroes}/8 · Foes ${foes} · ⛵ Boat ${state.boat.ap}/1`, 30, 686, 14, '#ffffff', 'left', 800);
   // L4 hero strip: all 8 heroes, live HP/AP/cooldown, StoneWall+Shadowstep ringed
   const roster = state.units.filter(u => u.team === 'hero');
   roster.forEach((h, i) => {
