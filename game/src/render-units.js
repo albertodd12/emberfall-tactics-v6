@@ -6,6 +6,13 @@ export function drawUnits(ctx, state, t) {
   const sorted = state.units.filter(u => u.alive && !u.aboard).slice().sort((a, b) => a.py - b.py);
   for (const u of sorted) drawUnit(ctx, state, u, t);
   for (const p of state.projectiles) drawProjectile(ctx, p);
+}
+// Name plates in their own final pass, above every figure: a unit standing
+// south (drawn later) must never cover the plate of the unit behind it
+// (v9 cover shot: Kiln Brute's horns hid Vex's plate under the 8,3 cover).
+export function drawUnitPlates(ctx, state) {
+  const sorted = state.units.filter(u => u.alive && !u.aboard).slice().sort((a, b) => a.py - b.py);
+  for (const u of sorted) drawPlate(ctx, state, u);
   ctx.textAlign = 'center';
   for (const f of state.floaters) {
     ctx.globalAlpha = Math.max(0, 1 - f.age / 1400);
@@ -43,6 +50,11 @@ function drawUnit(ctx, state, u, t) {
   ctx.shadowColor = u.team==='hero' ? 'rgba(80,180,255,0.85)' : 'rgba(255,80,70,0.85)'; ctx.shadowBlur = u.flash>0 ? 18*u.flash : 7;
   drawFigure(ctx, u);
   ctx.restore();
+}
+
+function drawPlate(ctx, state, u) {
+  const { px, py } = { px: u.px, py: u.py };
+  const s = u.boss ? 1.72 : 1.32;
   // name plate + HP
   const w = u.boss ? 104 : 80;
   ctx.fillStyle = 'rgba(5,8,16,0.92)';

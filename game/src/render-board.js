@@ -216,15 +216,32 @@ export function drawCover(ctx, state) {
       ctx.fillStyle = 'rgba(40,36,44,0.55)';
       ctx.beginPath(); ctx.arc(cx + 12, py + 10, 8, 0, 7); ctx.arc(cx + 22, py + 2, 6, 0, 7); ctx.fill();
     }
-    ctx.fillStyle = 'rgba(5,8,16,0.94)'; ctx.fillRect(cx - 56, py - 16, 112, 17);
-    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 1.6; ctx.strokeRect(cx - 56, py - 16, 112, 17);
+  }
+}
+// Cover labels in a pass after unit figures but before unit plates. When a
+// unit stands directly north of the barricade (v9 cover shot: Vex at 8,2
+// over the cracked cover at 8,3) the centred top label sits behind that
+// unit and its plate, so the sign shifts west into the gap beside the unit
+// with a leader tick back to the barricade; pips move under the sign.
+export function drawCoverLabels(ctx, state) {
+  for (const c of state.cover?.values() ?? []) {
+    const { px, py } = tileRect(c.x, c.y);
+    const cx = px + TILE_W / 2, base = py + TILE_H - 8;
+    const north = state.units?.some(u => u.alive && !u.aboard && u.x === c.x && u.y === c.y - 1);
+    const lx = north ? Math.max(BOARD_X + 58, cx - 58) : cx;
+    const ly = py - 16;
+    if (north) { ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(lx + 52, ly + 17); ctx.lineTo(cx - 6, py + 12); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(5,8,16,0.94)'; ctx.fillRect(lx - 56, ly, 112, 17);
+    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 1.6; ctx.strokeRect(lx - 56, ly, 112, 17);
     ctx.fillStyle = c.hp < c.maxHp ? '#ffb84d' : '#ffffff';
     ctx.font = '900 11px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText(`🧱 COVER -25 · ${c.hp}/${c.maxHp}`, cx, py - 3);
+    ctx.fillText(`🧱 COVER -25 · ${c.hp}/${c.maxHp}`, lx, ly + 13);
+    const pipY = north ? ly + 19 : base + 1;
     for (let i = 0; i < 4; i++) { // L5 health pips (each = 3 HP of 12)
       ctx.fillStyle = c.hp > i * 3 ? '#ffd24d' : 'rgba(255,255,255,0.18)';
-      ctx.fillRect(cx - 30 + i * 16, base + 1, 13, 6);
-      ctx.strokeStyle = 'rgba(5,8,16,0.9)'; ctx.lineWidth = 1; ctx.strokeRect(cx - 30 + i * 16, base + 1, 13, 6);
+      ctx.fillRect(lx - 30 + i * 16, pipY, 13, 6);
+      ctx.strokeStyle = 'rgba(5,8,16,0.9)'; ctx.lineWidth = 1; ctx.strokeRect(lx - 30 + i * 16, pipY, 13, 6);
     }
   }
 }
