@@ -1,6 +1,7 @@
 // shots.js — deterministic staged states for the four entry screenshots.
-// v5 staging: the Assassin owns the flank — cover ambush kill, boat route
-// in the ability shot, support Stone Wall, 8-hero lineup.
+// v8 claims, one per shot: 1) campaign flank ambush + boat flank + cover,
+// 2) Stone Wall + smashed barricade, 3) boss finale enemy phase,
+// 4) campaign-complete victory. Mode chips + objective show in every shot.
 export const SHOT_NAMES = ['cover', 'ability', 'enemy', 'victory'];
 
 function place(state, key, x, y, hp) {
@@ -15,10 +16,10 @@ function midBattle(state) {
   place(state, 'archer', 1, 2, 22);
   place(state, 'fighter', 1, 6, 28);
   place(state, 'spear2', 4, 7, 27);
-  place(state, 'spear', 2, 8, 27);
-  const vex = place(state, 'assassin', 6, 7, 21);
-  vex.aboard = true;
-  state.boat.x = 6; state.boat.y = 7; state.boat.passenger = vex; state.boat.ap = 0;
+  const kai = place(state, 'spear', 6, 7, 27);
+  kai.aboard = true;
+  state.boat.x = 6; state.boat.y = 7; state.boat.passenger = kai; state.boat.ap = 0;
+  const vex = place(state, 'assassin', 4, 6, 21);
   const foes = state.units.filter(u => u.team === 'enemy');
   const spots = [[9, 1, 18], [10, 4, 15], [9, 6, 18], [8, 4, 12], [10, 7, 15], [8, 0, 18], [10, 2, 38]];
   foes.forEach((u, i) => { const [x, y, hp] = spots[i]; u.x = x; u.y = y; u.hp = hp; u.alive = true; });
@@ -26,55 +27,82 @@ function midBattle(state) {
   state.stats = { dealt: 47, taken: 19, kills: 0, misses: 1 };
   state.log = [
     'Bram the Defender holds the middle bridge.',
-    'Vex the Assassin sails below — flanking route!',
+    'Kai sails below — boat flank route!',
     'Two bridges up top, one boat below. Choose!',
   ];
+  return vex;
 }
 
 export function stageShot(state, name, api) {
-  midBattle(state);
+  if (name === 'enemy' || name === 'victory') api.startMap(5, name === 'enemy' ? 'boss' : 'campaign');
+  else api.startMap(0, 'campaign');
   if (name === 'cover') {
-    place(state, 'fighter', 1, 6, 28);
+    midBattle(state);
     const vex = place(state, 'assassin', 8, 5, 21);
-    vex.aboard = false; state.boat.passenger = null;
     place(state, 'spear2', 7, 4, 27);
     const brute = state.units.find(u => u.key === 'brute');
     brute.x = 8; brute.y = 4; brute.hp = 12;
+    const cov = state.cover.get('8,3'); if (cov) cov.hp = 3; // cracked barricade
     const sel = api.select('assassin');
     api.preview(sel, brute);
     api.floater(vex, '◈ AMBUSH', '#ff4d8d', 24);
-    state.log = ['Rin pins the Brute from the bridge.', 'Vex Shadowsteps in below — AMBUSH!', 'Flanked assassin: +6 damage, no counter.'];
+    api.floater({ x: 6, y: 6 }, '⛵ BOAT FLANK', '#39c2ff', 20);
+    state.log = ['Rin pins the Brute from the bridge.', 'Vex Shadowsteps in below — AMBUSH!', 'Flank negates barricade cover. Kai lands next!'];
     state.cursor = { x: 8, y: 4 };
   } else if (name === 'ability') {
+    midBattle(state);
     const maren = state.units.find(u => u.key === 'support');
     state.walls = new Set(['2,6', '3,6', '4,6']);
     api.floater(maren, '🧱 STONE WALL', '#ffe9a8', 24);
-    const vex = api.select('assassin');
-    state.reach = null; state.rangeTiles = null; // aboard: boat rules, no walk overlay
-    state.log.push('Vex rides the boat below — land and flank!');
-    state.cursor = { x: 6, y: 7 };
+    // a barricade already smashed this turn + one cracked, cover claim visible
+    state.cover.delete('4,2'); state.smashed = 1;
+    const cov = state.cover.get('9,4'); if (cov) cov.hp = 4;
+    api.floater({ x: 3, y: 3 }, '💥 COVER SMASHED!', '#ffd24d', 25);
+    const syl = api.select('archer');
+    state.reach = null; state.rangeTiles = null; // clean board: wall + cover claim
+    state.cursor = { x: 9, y: 4 };
+    state.log = ['Syl smashes the barricade — cover gone!', 'Maren Stone Walls below her: no flanking through it.', 'Kai rides the boat below — land and flank!'];
+    void syl;
   } else if (name === 'enemy') {
-    state.phase = 'enemy'; state.coach = 3; state.momentum = 34;
-    state.reach = null; state.rangeTiles = null; state.preview = null;
-    const brute = state.units.find(u => u.key === 'brute');
-    brute.x = 6; brute.y = 4;
-    const vex = place(state, 'assassin', 8, 5, 21);
-    vex.aboard = false; state.boat.passenger = null;
-    state.selected = brute;
-    state.log.push('ENEMY PHASE — the Brute crosses the middle bridge!');
-    api.projectile(brute, state.units.find(u => u.key === 'defender'), '#ff5a4e');
-    api.floater(state.units.find(u => u.key === 'defender'), '-7', '#ff7a6b', 28);
+    // Boss finale, enemy phase: Tyrant advances on the north bridge.
+    place(state, 'defender', 4, 2, 30);
+    place(state, 'mage', 2, 3, 16);
+    place(state, 'support', 3, 5, 24);
+    place(state, 'archer', 1, 1, 20);
+    place(state, 'fighter', 1, 7, 25);
+    place(state, 'spear', 3, 7, 27);
+    place(state, 'spear2', 4, 6, 22);
+    const vex = place(state, 'assassin', 6, 7, 21);
+    vex.aboard = true;
+    state.boat.x = 6; state.boat.y = 7; state.boat.passenger = vex; state.boat.ap = 0;
+    const tyrant = state.units.find(u => u.key === 'tyrant');
+    tyrant.x = 7; tyrant.y = 2;
+    const raider = state.units.find(u => u.key === 'raider'); raider.x = 9; raider.y = 3; tyrant.hp = 64;
+    state.turn = 4; state.coach = 3; state.momentum = 34;
+    state.phase = 'enemy'; state.reach = null; state.rangeTiles = null; state.preview = null;
+    state.selected = tyrant;
+    state.stats = { dealt: 88, taken: 36, kills: 2, misses: 2 };
+    state.log = ['BOSS FINALE — kill the Ember Tyrant!', 'ENEMY PHASE — the Tyrant crosses the north bridge!', 'Vex sails below for the flank ambush.'];
+    api.projectile(tyrant, state.units.find(u => u.key === 'defender'), '#ff5a4e');
+    api.floater(state.units.find(u => u.key === 'defender'), '-9', '#ff7a6b', 28);
+    api.floater(tyrant, '☠ EMBER TYRANT', '#ff5a4e', 24);
+    state.cursor = { x: 7, y: 2 };
   } else if (name === 'victory') {
     for (const u of state.units) if (u.team === 'enemy') { u.alive = false; u.hp = 0; }
-    const vex = state.units.find(u => u.key === 'assassin');
-    vex.aboard = false; state.boat.passenger = null;
-    place(state, 'fighter', 10, 1, 19);
+    place(state, 'defender', 7, 2, 26);
+    place(state, 'mage', 3, 3, 14);
+    place(state, 'support', 4, 5, 24);
+    place(state, 'archer', 2, 1, 18);
+    place(state, 'fighter', 10, 2, 19); // on the Bell
     place(state, 'assassin', 9, 3, 21);
     place(state, 'spear', 7, 7, 27);
-    state.turn = 7; state.coach = 3; state.momentum = 100; state.endReason = 'RIVER HELD — objective complete';
-    state.stats = { dealt: 148, taken: 41, kills: 7, misses: 3 };
-    state.phase = 'won';
-    state.log.push('Pip rings the Bell — Vex\'s boat flank won it!');
+    place(state, 'spear2', 8, 6, 20);
+    state.boat.x = 6; state.boat.y = 7; state.boat.passenger = null;
+    state.turn = 8; state.coach = 3; state.momentum = 100;
+    state.endReason = 'CAMPAIGN COMPLETE 6/6 — the Tyrant has fallen!';
+    state.stats = { dealt: 214, taken: 57, kills: 9, misses: 3 };
+    state.phase = 'won'; state.selected = null; state.reach = null; state.rangeTiles = null;
+    state.log.push('Pip rings the Bell — campaign complete!');
   }
   api.snapPixels();
 }

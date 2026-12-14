@@ -8,7 +8,8 @@ import { hitBreakdown, isFlanked } from './combat.js';
 export function planEnemyTurn(state, enemy) {
   const heroes = state.units.filter(u => u.alive && !u.aboard && u.team === 'hero');
   if (!heroes.length) return null;
-  const reach = reachableTiles(state.map, state.units, enemy, state.walls);
+  const blocked = new Set([...state.walls, ...(state.cover?.keys() ?? [])]);
+  const reach = reachableTiles(state.map, state.units, enemy, blocked);
   const spots = [{ x: enemy.x, y: enemy.y }, ...[...reach.dist.keys()].map(k => {
     const [x, y] = k.split(',').map(Number); return { x, y };
   })];
@@ -27,7 +28,7 @@ export function planEnemyTurn(state, enemy) {
     if (isFlanked(state.units, ghost, 'hero')) score -= 30;
     for (const hero of heroes) {
       if (!inRange(ghost, hero)) continue;
-      const bd = hitBreakdown(state.map, state.units, ghost, hero, state.walls);
+      const bd = hitBreakdown(state.map, state.units, ghost, hero, state.walls, new Set(state.cover?.keys() ?? []));
       let s = score + bd.chance * 0.7 + bd.damage * 3 - bd.counter * 2;
       if (bd.kills) s += 120;
       s += (1 - hero.hp / hero.maxHp) * 35; // focus the wounded

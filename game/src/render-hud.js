@@ -15,10 +15,38 @@ function text(ctx, s, x, y, size, color = COLORS.text, align = 'left', weight = 
   ctx.textAlign = align; ctx.fillText(s, x, y);
 }
 
+export function objectiveProgress(state) {
+  const boss = state.units.find(u => u.boss);
+  const heroes = state.units.filter(u => u.team === 'hero' && u.alive).length;
+  const foes = state.units.filter(u => u.team === 'enemy' && u.alive).length;
+  if (state.map.win === 'bell') return boss?.alive
+    ? `Boss ${boss.hp}/${boss.maxHp} HP · then stand on the Bell ★`
+    : 'Boss down — stand a hero on the Bell ★ to win!';
+  if (state.map.win === 'boss') return `Tyrant ${Math.max(0, boss?.hp ?? 0)}/${boss?.maxHp ?? 0} HP · flank + smash cover + Momentum`;
+  if (state.map.win === 'rout') return `Enemies left ${foes} · heroes standing ${heroes}/8`;
+  if (state.map.win === 'hold') return `Survive to turn ${(state.map.holdTurns ?? 6) + 1} · now turn ${state.turn} · heroes ${heroes}/8`;
+  if (state.map.win === 'smash') return `Barricades smashed ${state.smashed}/${state.coverTotal} · click one in range to smash`;
+  return '';
+}
+const MODES = [['campaign', '▶ CAMPAIGN'], ['skirmish', '⚔ SKIRMISH'], ['boss', '☠ BOSS FINALE']];
+function modeChips(ctx, state, x, y, w, h, fs) {
+  const bw = (w - 12) / 3;
+  MODES.forEach(([id, label], i) => {
+    const bx = x + i * (bw + 6), on = state.gameMode === id;
+    const txt = id === 'campaign' ? `▶ CAMPAIGN ${state.mapIndex + 1}/6` : label;
+    ctx.fillStyle = on ? '#b06a1d' : 'rgba(38,51,76,0.92)';
+    roundRect(ctx, bx, y, bw, h, 8); ctx.fill();
+    ctx.strokeStyle = on ? COLORS.gold : COLORS.panelEdge; ctx.lineWidth = on ? 3 : 1.6; ctx.stroke();
+    text(ctx, txt, bx + bw / 2, y + h / 2 + fs * 0.36, fs, on ? '#ffffff' : COLORS.muted, 'center', 900);
+    state.buttons.push({ id: 'mode-' + id, x: bx, y, w: bw, h, enabled: true });
+  });
+}
+
 export function drawTopBar(ctx, state) {
+  state.buttons = [];
   panel(ctx, 14, 10, VIEW_W - 28, 80);
-  text(ctx, '🔥 EMBERFALL SIEGE', 28, 42, 29, COLORS.gold, 'left', 900);
-  text(ctx, 'Two bridges. One boat. Flank or fall.', 30, 66, 14.5, '#ffd9b0');
+  text(ctx, '🔥 EMBERFALL CAMPAIGN', 28, 38, 20, COLORS.gold, 'left', 900);
+  modeChips(ctx, state, 28, 48, 304, 34, 12.5); // mode choice visible in every shot
   text(ctx, `TURN ${state.turn}/30`, 352, 40, 21, '#ffffff', 'left', 900);
   text(ctx, state.phase === 'player' ? 'YOUR MOVE' : state.phase === 'enemy' ? 'ENEMY PHASE' : '',
     352, 64, 13, state.phase === 'player' ? COLORS.hero : COLORS.enemy, 'left', 900);
@@ -49,25 +77,31 @@ export function drawSidePanel(ctx, state) {
   panel(ctx, 14, 624, VIEW_W - 28, 88);
   const heroes = state.units.filter(u => u.team === 'hero' && u.alive).length;
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive).length;
-  text(ctx, '★ HOLD THE RIVER', 30, 650, 15, COLORS.gold, 'left', 900);
-  text(ctx, `Heroes ${heroes}/8 · Enemies ${foes}`, 30, 672, 14, '#ffffff', 'left', 900);
-  text(ctx, '⛵ Boat flank 1x/turn · ⚡ Flank = Momentum', 30, 694, 12.5, COLORS.muted, 'left', 700);
-  drawSteps(ctx, state, 300, 640, 360);
+  text(ctx, `★ ${state.map.title.toUpperCase()}`, 30, 646, 13, COLORS.muted, 'left', 900);
+  text(ctx, state.map.objective, 30, 668, state.map.objective.length > 38 ? 15.5 : 17.5, COLORS.gold, 'left', 900);
+  text(ctx, objectiveProgress(state), 30, 690, 13, '#ffffff', 'left', 800);
+  text(ctx, `⛵ Boat flank 1x/turn · 🧱 Smash cover · Heroes ${heroes}/8 · Foes ${foes}`, 30, 707, 11.5, COLORS.muted, 'left', 700);
+  [['⚡ FLANK','+20 hit · +3 dmg'],['🧱 COVER','-25 · smash it'],['⛵ BOAT','sail 1x/turn']].forEach(([a,b],i)=>{
+    const bx=462+i*72; ctx.fillStyle='rgba(38,51,76,0.9)'; roundRect(ctx,bx,640,68,52,8); ctx.fill();
+    ctx.strokeStyle=COLORS.panelEdge; ctx.lineWidth=1.6; ctx.stroke();
+    text(ctx,a,bx+34,662,11.5,'#ffffff','center',900);
+    text(ctx,b,bx+34,680,9.5,COLORS.gold,'center',800);
+  });
   const u = state.selected ?? state.hoverUnit;
   if (u) {
-    ctx.fillStyle = u.cloak; roundRect(ctx, 682, 640, 52, 52, 10); ctx.fill();
+    ctx.fillStyle = u.cloak; roundRect(ctx, 682, 640, 46, 46, 10); ctx.fill();
     ctx.strokeStyle = u.team === 'hero' ? COLORS.hero : COLORS.enemy; ctx.lineWidth = 3; ctx.stroke();
-    text(ctx, u.name.slice(0,2).toUpperCase(), 708, 673, 19, '#ffffff', 'center', 900);
-    text(ctx, `${u.name} — ${u.title}`, 746, 654, 18, '#ffffff', 'left', 900);
-    text(ctx, `HP ${u.hp}/${u.maxHp} · Move ${u.move} · Dmg ${u.dmg}`, 746, 676, 13.5, COLORS.muted);
-    text(ctx, u.team==='hero' ? `${u.ability.name}${u.cd?` in ${u.cd}`:' READY'} · AP ${u.ap}/2` : (u.boss?'Boss — guards the Bell':'Red ring: click to attack'), 746, 696, 13, COLORS.good, 'left', 900);
+    text(ctx, u.name.slice(0,2).toUpperCase(), 705, 669, 17, '#ffffff', 'center', 900);
+    text(ctx, `${u.name} — ${u.title}`, 736, 654, 16.5, '#ffffff', 'left', 900);
+    text(ctx, `HP ${u.hp}/${u.maxHp} · Move ${u.move} · Dmg ${u.dmg}`, 736, 676, 13, COLORS.muted);
+    text(ctx, u.team==='hero' ? `${u.ability.name}${u.cd?` in ${u.cd}`:' READY'} · AP ${u.ap}/2` : (u.boss?'☠ BOSS — kill it to win':'Red ring: click to attack'), 736, 696, 12.5, COLORS.good, 'left', 900);
   }
   if (state.preview) {
     const p = state.preview;
     ctx.fillStyle='rgba(90,16,32,0.94)'; roundRect(ctx,390,556,500,58,12); ctx.fill();
     ctx.strokeStyle=COLORS.enemy; ctx.lineWidth=3; ctx.stroke();
     text(ctx, `⚔ ${p.attacker.name} → ${p.target.name}   ${p.bd.chance}% HIT · DMG ${p.bd.damage}${p.bd.kills?' LETHAL!':''}`, 640, 582, 19, '#ffffff', 'center', 900);
-    text(ctx, p.bd.flanked?'⚡ FLANKED +20 — ASSASSIN AMBUSH, no counter!':'Click target to strike', 640, 604, 14, COLORS.gold, 'center', 900);
+    text(ctx, p.bd.coverSmash ? '💥 SMASH COVER — remove their -25 barricade cover!' : p.bd.flanked ? '⚡ FLANKED +20 — cover negated, ambush damage!' : 'Click target to strike', 640, 604, 14, COLORS.gold, 'center', 900);
   }
   // buttons row inside deck right-bottom is drawn by drawButtons at fixed deck slots
   drawButtons(ctx, state, 1010, 640, 240);
@@ -151,7 +185,6 @@ function drawLegend(ctx, x, y, w) {
 }
 
 function drawButtons(ctx, state, x, y, w) {
-  state.buttons = [];
   const u = state.selected;
   const defs = [
     { id: 'ability', label: u?.ability ? `✦ ${u.ability.name}` : '✦ Ability', enabled: !!u && u.team === 'hero' && u.ap > 0 && u.cd === 0 && state.phase === 'player' },
@@ -181,29 +214,39 @@ function wrapText(ctx, s, x, y, w, size, color) {
 
 export function drawTitle(ctx, state) {
   ctx.fillStyle = 'rgba(6,10,18,0.72)'; ctx.fillRect(0, 0, VIEW_W, 720);
-  panel(ctx, 290, 120, 700, 470);
-  text(ctx, '🔥 EMBERFALL SIEGE', 640, 196, 56, COLORS.gold, 'center', 900);
-  text(ctx, 'Siege of the Drowned Bell', 640, 232, 24, '#ffffff', 'center');
+  panel(ctx, 240, 86, 800, 548);
+  text(ctx, '🔥 EMBERFALL CAMPAIGN', 640, 152, 50, COLORS.gold, 'center', 900);
+  text(ctx, 'Six missions. Two bridges. One boat. One Tyrant.', 640, 186, 22, '#ffffff', 'center', 800);
   const lines = [
-    'Eight heroes. A river, two bridges, one little boat.',
-    'Hold the bridges — or sail below and flank them from the boat.',
-    'Forest and ruins give cover — the preview always shows the odds,',
-    'and every miss tells you exactly why.',
+    'Eight heroes cross a 2-wide river: hold the bridges —',
+    'or sail the boat once per turn and flank them from the water.',
+    'Smash barricade cover, Stone Wall the chokepoints,',
+    'Shadowstep into ambush. Every mission has one clear objective.',
   ];
-  lines.forEach((l, i) => text(ctx, l, 640, 282 + i * 27, 17, COLORS.muted, 'center', 600));
-  text(ctx, 'Defender🛡 Mage✦ Support🧱 Archer🏹 Fighter🗡 Spear×2 Assassin◈', 640, 418, 19, '#ffffff', 'center', 900);
-  ctx.fillStyle = '#8a5a1d'; roundRect(ctx, 490, 452, 300, 58, 12); ctx.fill();
-  ctx.strokeStyle = COLORS.gold; ctx.lineWidth = 3; ctx.stroke();
-  text(ctx, '▶  BEGIN THE SIEGE', 640, 489, 22, '#ffffff', 'center', 900);
-  state.buttons = [{ id: 'begin', x: 490, y: 452, w: 300, h: 58, enabled: true }];
-  text(ctx, 'Mouse + keyboard · 3 maps · deterministic seed', 640, 548, 14, COLORS.muted, 'center', 600);
+  lines.forEach((l, i) => text(ctx, l, 640, 222 + i * 25, 16.5, COLORS.muted, 'center', 600));
+  text(ctx, 'CHOOSE YOUR MODE', 640, 338, 15, COLORS.gold, 'center', 900);
+  state.buttons = [];
+  modeChips(ctx, state, 330, 350, 620, 56, 19);
+  text(ctx, 'Campaign: 6 missions in order · Skirmish: any mission · Boss: straight to the Tyrant', 640, 430, 13.5, COLORS.muted, 'center', 700);
+  text(ctx, 'OR PICK A MISSION (SKIRMISH)', 640, 466, 13, COLORS.gold, 'center', 900);
+  const names = ['I River', 'II Ford', 'III Hold', 'IV Smash', 'V Night', 'VI Tyrant'];
+  names.forEach((n, i) => {
+    const bx = 300 + i * 116;
+    ctx.fillStyle = i === 5 ? '#8a1420' : 'rgba(38,51,76,0.95)';
+    roundRect(ctx, bx, 478, 108, 44, 9); ctx.fill();
+    ctx.strokeStyle = COLORS.panelEdge; ctx.lineWidth = 2; ctx.stroke();
+    text(ctx, n, bx + 54, 506, 15, '#ffffff', 'center', 900);
+    state.buttons.push({ id: 'mission-' + i, x: bx, y: 478, w: 108, h: 44, enabled: true });
+  });
+  text(ctx, 'Defender🛡 Mage✦ Support🧱 Archer🏹 Fighter🗡 Spear×2 Assassin◈', 640, 560, 18, '#ffffff', 'center', 900);
+  text(ctx, 'Mouse + keyboard · Enter=Campaign · S=Skirmish · B=Boss · deterministic seed', 640, 596, 13.5, COLORS.muted, 'center', 600);
 }
 
 export function drawEndPanel(ctx, state) {
   const won = state.phase === 'won';
   ctx.fillStyle = 'rgba(6,10,18,0.66)'; ctx.fillRect(0, 0, VIEW_W, 720);
   panel(ctx, 340, 130, 600, 450);
-  text(ctx, won ? '🔔 THE BELL RINGS!' : 'THE EMBERS FADE', 640, 204, 42, won ? COLORS.gold : COLORS.bad, 'center', 900);
+  text(ctx, won ? (state.gameMode === 'campaign' && state.mapIndex === 5 ? '🏆 CAMPAIGN COMPLETE!' : '🔔 OBJECTIVE COMPLETE!') : 'THE EMBERS FADE', 640, 204, 42, won ? COLORS.gold : COLORS.bad, 'center', 900);
   text(ctx, state.endReason || (won ? state.map.objective + ' — complete.' : 'Your heroes have fallen.'),
     640, 240, 16, COLORS.muted, 'center', 600);
   const heroes = state.units.filter(u => u.team === 'hero');
@@ -222,9 +265,9 @@ export function drawEndPanel(ctx, state) {
     text(ctx, k, 440, 348 + i * 30, 16, COLORS.muted);
     text(ctx, v, 840, 348 + i * 30, 16, '#ffffff', 'right', 900);
   });
-  const next = won && state.mapIndex < 2;
+  const next = won && (state.gameMode === 'skirmish' || (state.gameMode === 'campaign' && state.mapIndex < 5));
   ctx.fillStyle = '#8a5a1d'; roundRect(ctx, 470, 522, 340, 50, 12); ctx.fill();
   ctx.strokeStyle = COLORS.gold; ctx.lineWidth = 3; ctx.stroke();
-  text(ctx, next ? '▶  NEXT MAP' : '↻  PLAY AGAIN', 640, 555, 20, '#ffffff', 'center', 900);
+  text(ctx, next ? (state.gameMode === 'campaign' ? `▶  NEXT MISSION ${state.mapIndex + 2}/6` : '▶  NEXT SKIRMISH') : '↻  PLAY AGAIN', 640, 555, 20, '#ffffff', 'center', 900);
   state.buttons = [{ id: next ? 'next' : 'again', x: 470, y: 522, w: 340, h: 50, enabled: true }];
 }

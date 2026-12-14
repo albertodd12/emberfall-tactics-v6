@@ -5,7 +5,7 @@ import { terrainChar } from './maps.js';
 
 export function drawBackdrop(ctx, t) {
   const g = ctx.createLinearGradient(0, 0, 0, 720);
-  g.addColorStop(0, '#3b1d4e'); g.addColorStop(0.38, '#8a3b5e'); g.addColorStop(0.62, '#e8875a'); g.addColorStop(1, '#1a0f1e');
+  g.addColorStop(0, '#0d2438'); g.addColorStop(0.38, '#274b63'); g.addColorStop(0.62, '#c96a4a'); g.addColorStop(1, '#120e24');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
   for (let i = 0; i < 70; i++) { // drifting embers
     const x = (hashNoise(i, 3) * 1280 + t * 0.008 * (1 + hashNoise(i, 4))) % 1280;
@@ -17,6 +17,13 @@ export function drawBackdrop(ctx, t) {
   const sun=ctx.createRadialGradient(430,86,8,430,86,190); sun.addColorStop(0,'rgba(255,236,170,0.95)'); sun.addColorStop(0.25,'rgba(255,170,90,0.55)'); sun.addColorStop(1,'rgba(255,140,80,0)');
   ctx.fillStyle=sun; ctx.fillRect(180,0,560,300);
   ctx.fillStyle='#ffe9a8'; ctx.beginPath(); ctx.arc(430,86,34,0,7); ctx.fill();
+  // giant Drowned Bell silhouette hanging in the dawn (v8 key visual)
+  ctx.fillStyle='rgba(18,10,34,0.82)';
+  ctx.beginPath(); ctx.moveTo(1052,6); ctx.quadraticCurveTo(1018,44,1010,84); ctx.lineTo(1130,84);
+  ctx.quadraticCurveTo(1122,44,1088,6); ctx.closePath(); ctx.fill();
+  ctx.fillRect(1004,84,132,10); ctx.beginPath(); ctx.arc(1070,106,11,0,7); ctx.fill();
+  ctx.strokeStyle='rgba(255,210,77,0.75)'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(1052,6); ctx.quadraticCurveTo(1018,44,1010,84); ctx.stroke();
   ctx.fillStyle='rgba(43,20,64,0.88)';
   ctx.beginPath(); ctx.moveTo(0,104); for(let i=0;i<=16;i++){ctx.lineTo(i*80,104-((i*37)%53)-18);} ctx.lineTo(1280,104); ctx.closePath(); ctx.fill();
   ctx.fillStyle='rgba(255,220,200,0.20)';
@@ -102,7 +109,8 @@ export function drawTerrain(ctx, state, t) {
   eg.addColorStop(0,'rgba(120,30,40,0)'); eg.addColorStop(1,'rgba(120,25,35,0.42)');
   ctx.fillStyle=eg; ctx.fillRect(BOARD_X+7*TILE_W,BOARD_Y,5*TILE_W,ROWS*TILE_H);
   ctx.font='900 13px system-ui'; ctx.textAlign='center';
-  for(const [label,by] of [['⚑ NORTH BRIDGE',1],['⚑ MIDDLE BRIDGE',4]]){
+  const bridgeRows=[...new Set(state.map.grid.map((row,y)=>row.includes('=')?y:-1).filter(y=>y>=0))];
+  for(const [bi,by] of bridgeRows.entries()){ const label=bi===0?'⚑ NORTH BRIDGE':'⚑ SOUTH BRIDGE';
     const cx=BOARD_X+6*TILE_W, cy=BOARD_Y+by*TILE_H;
     ctx.fillStyle='rgba(26,10,30,0.88)'; roundRect(ctx,cx-78,cy-15,156,22,7); ctx.fill();
     ctx.strokeStyle='#ffd24d'; ctx.lineWidth=2; ctx.stroke();
@@ -166,6 +174,42 @@ export function drawWalls(ctx, state) {
       ctx.beginPath(); ctx.moveTo(ox, py + 16); ctx.lineTo(ox, py + TILE_H - 6); ctx.stroke(); }
     ctx.fillStyle = '#ffe9a8'; ctx.font = '900 11px system-ui'; ctx.textAlign = 'center';
     ctx.fillText('🧱 WALL', px + TILE_W/2, py + 7);
+  }
+}
+export function drawCover(ctx, state) {
+  for (const c of state.cover?.values() ?? []) {
+    const { px, py } = tileRect(c.x, c.y);
+    const cx = px + TILE_W / 2, base = py + TILE_H - 8;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.ellipse(cx, base + 3, 40, 8, 0, 0, 7); ctx.fill();
+    // spiked barricade: crossed timbers + crate + barrel, cracked when hurt
+    ctx.strokeStyle = '#4a3018'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(px + 14, base); ctx.lineTo(px + TILE_W - 18, py + 14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px + TILE_W - 14, base); ctx.lineTo(px + 18, py + 14); ctx.stroke();
+    ctx.lineCap = 'butt';
+    const g = ctx.createLinearGradient(px, py, px, base);
+    g.addColorStop(0, '#a97c46'); g.addColorStop(1, '#6e4f2e');
+    ctx.fillStyle = g; ctx.fillRect(px + 18, py + 20, TILE_W - 36, TILE_H - 30);
+    ctx.strokeStyle = '#3c2a16'; ctx.lineWidth = 3; ctx.strokeRect(px + 18, py + 20, TILE_W - 36, TILE_H - 30);
+    ctx.beginPath(); ctx.moveTo(px + 18, py + 20); ctx.lineTo(px + TILE_W - 18, base - 2);
+    ctx.moveTo(px + TILE_W - 18, py + 20); ctx.lineTo(px + 18, base - 2); ctx.stroke();
+    ctx.fillStyle = '#d8dee8'; // iron spikes
+    for (const ox of [26, 48, 70]) { ctx.beginPath();
+      ctx.moveTo(px + ox - 5, py + 22); ctx.lineTo(px + ox, py + 4); ctx.lineTo(px + ox + 5, py + 22);
+      ctx.closePath(); ctx.fill(); }
+    if (c.hp < c.maxHp) { // cracks + smoke: visibly destructible
+      ctx.strokeStyle = 'rgba(20,12,6,0.9)'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(cx - 16, py + 22); ctx.lineTo(cx - 4, py + 36); ctx.lineTo(cx - 14, base - 4);
+      ctx.moveTo(cx + 18, py + 24); ctx.lineTo(cx + 6, py + 40); ctx.stroke();
+      ctx.fillStyle = 'rgba(40,36,44,0.55)';
+      ctx.beginPath(); ctx.arc(cx + 12, py + 10, 8, 0, 7); ctx.arc(cx + 22, py + 2, 6, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(8,14,24,0.9)'; ctx.fillRect(cx - 44, py - 15, 88, 16);
+    ctx.fillStyle = c.hp < c.maxHp ? '#ffb84d' : '#ffffff';
+    ctx.font = '900 10.5px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(`🧱 COVER ${c.hp}/${c.maxHp}`, cx, py - 3);
+    ctx.fillStyle = '#0d1524'; ctx.fillRect(cx - 30, base + 1, 60, 5);
+    ctx.fillStyle = '#ffd24d'; ctx.fillRect(cx - 30, base + 1, 60 * Math.max(0, c.hp / c.maxHp), 5);
   }
 }
 export function drawBoat(ctx, state, t) {
@@ -274,6 +318,12 @@ function drawBell(ctx, px, py, t) {
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#5d4a10'; ctx.fillRect(cx - 19 + sway, py + 42, 38, 5);
   ctx.beginPath(); ctx.arc(cx + sway, py + 51, 5, 0, 7); ctx.fill();
+  ctx.strokeStyle=`rgba(255,210,77,${0.65+Math.sin(t/260)*0.35})`; ctx.lineWidth=3.4;
+  ctx.beginPath(); ctx.ellipse(cx,py+TILE_H-4,34,9,0,0,7); ctx.stroke();
+  ctx.fillStyle='rgba(26,10,30,0.92)'; roundRect(ctx,cx-46,py-17,92,19,6); ctx.fill();
+  ctx.strokeStyle='#ffd24d'; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle='#ffd24d'; ctx.font='900 11px system-ui'; ctx.textAlign='center';
+  ctx.fillText('★ OBJECTIVE',cx,py-3);
 }
 
 export function drawOverlays(ctx, state, t) {

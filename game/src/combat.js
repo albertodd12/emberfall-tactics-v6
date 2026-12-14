@@ -13,7 +13,7 @@ export function isFlanked(units, target, attackerTeam) {
   return sides.size >= 2;
 }
 
-export function hitBreakdown(map, units, attacker, target, walls = new Set()) {
+export function hitBreakdown(map, units, attacker, target, walls = new Set(), coverSet = new Set()) {
   const parts = [{ label: 'Base aim', value: 85 }];
   const cover = terrainAt(map, target.x, target.y)?.cover ?? 0;
   if (cover) parts.push({ label: terrainAt(map, target.x, target.y).name + ' cover', value: -cover });
@@ -22,7 +22,10 @@ export function hitBreakdown(map, units, attacker, target, walls = new Set()) {
   if (ah > th) parts.push({ label: 'High ground', value: 15 });
   if (ah < th) parts.push({ label: 'Shooting uphill', value: -15 });
   const wallGuard = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => walls.has((target.x+dx)+','+(target.y+dy)));
+  const barricade = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => coverSet.has((target.x+dx)+','+(target.y+dy)));
   const flanked = isFlanked(units, target, attacker.team) && !wallGuard;
+  if (barricade && !flanked) parts.push({ label: 'Barricade cover (smash it!)', value: -25 });
+  if (barricade && flanked) parts.push({ label: 'Flank negates barricade cover', value: 0 });
   if (flanked) parts.push({ label: 'Flanked!', value: 20 });
   const ambush = flanked && attacker.key === 'assassin';
   if (ambush) parts.push({ label: 'Assassin ambush', value: 10 });
@@ -38,7 +41,7 @@ export function hitBreakdown(map, units, attacker, target, walls = new Set()) {
 }
 
 export function resolveAttack(state, attacker, target, opts = {}) {
-  const bd = hitBreakdown(state.map, state.units, attacker, target, state.walls);
+  const bd = hitBreakdown(state.map, state.units, attacker, target, state.walls, new Set(state.cover?.keys() ?? []));
   const roll = Math.floor(state.rng() * 100) + 1;
   const hit = opts.alwaysHit || roll <= bd.chance;
   const damage = hit ? bd.damage + (opts.bonusDamage ?? 0) : 0;

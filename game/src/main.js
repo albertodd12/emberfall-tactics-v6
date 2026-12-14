@@ -7,7 +7,7 @@ import { HERO_CLASSES, makeHero, makeEnemy, resetIds } from './units.js';
 import { reachableTiles, pathTo, attackTiles, inRange } from './pathfinding.js';
 import { hitBreakdown, resolveAttack, healUnit, isFlanked } from './combat.js';
 import { planEnemyTurn } from './enemy-ai.js';
-import { drawBackdrop, drawTerrain, drawOverlays, drawPreviewMarkers, drawBoat, drawWalls } from './render-board.js';
+import { drawBackdrop, drawTerrain, drawOverlays, drawPreviewMarkers, drawBoat, drawWalls, drawCover } from './render-board.js';
 import { drawUnits } from './render-units.js';
 import { drawTopBar, drawSidePanel, drawTitle, drawEndPanel } from './render-hud.js';
 import { sfx, toggleSound } from './audio.js';
@@ -25,7 +25,10 @@ const state = {
   log: [], floaters: [], projectiles: [], buttons: [], walls: new Set(),
   boat: { key: 'boat', name: 'Boat', x: 5, y: 8, px: 0, py: 0, ap: 1, move: 6, passenger: null }, boatSelected: false,
   stats: { dealt: 0, taken: 0, kills: 0, misses: 0 }, rng: makeRng(seed), coach: 0, overlay: true, endReason: '', momentum: 0,
+  gameMode: 'campaign', cover: new Map(), coverTotal: 0, smashed: 0,
 };
+const coverKeys = () => new Set(state.cover.keys());
+const blockedKeys = () => new Set([...state.walls, ...state.cover.keys()]);
 
 function log(line) { state.log.push(line); if (state.log.length > 30) state.log.shift(); }
 function floater(u, text, color = '#ffffff', size = 24) {
@@ -41,8 +44,9 @@ function snapPixels() {
   const bc = tileCenter(state.boat.x, state.boat.y); state.boat.px = bc.px; state.boat.py = bc.py;
 }
 
-function startMap(index) {
+function startMap(index, gameMode = state.gameMode) {
   resetIds();
+  state.gameMode = gameMode;
   state.mapIndex = index; state.map = MAPS[index];
   state.rng = makeRng(seed + index * 101);
   state.units = [
@@ -51,10 +55,12 @@ function startMap(index) {
   ];
   state.turn = 1; state.phase = 'player'; state.selected = null; state.preview = null;
   state.walls = new Set(); state.boatSelected = false;
+  state.cover = new Map((state.map.cover ?? []).map(([x, y]) => [x + ',' + y, { x, y, hp: 12, maxHp: 12 }]));
+  state.coverTotal = state.cover.size; state.smashed = 0;
   const [bx, by] = state.map.boat ?? [5, 8];
   state.boat = { key: 'boat', name: 'Boat', x: bx, y: by, px: 0, py: 0, ap: 1, move: 6, passenger: null };
   state.stats = { dealt: 0, taken: 0, kills: 0, misses: 0 }; state.coach = 0; state.endReason = ''; state.momentum = 0;
-  state.log = [`${state.map.title} — ${state.map.objective}.`];
+  state.log = [`${state.map.title} — OBJECTIVE: ${state.map.objective}.`, state.map.brief];
   snapPixels();
   selectUnit(state.units.find(u => u.key === 'defender'));
 }
@@ -62,25 +68,33 @@ function selectUnit(u) {
   state.boatSelected = false;
   state.selected = u; state.mode = 'move'; state.preview = null; state.hoverPath = null;
   if (u && u.team === 'hero' && u.ap > 0) {
-    state.reach = reachableTiles(state.map, state.units, u, state.walls);
+    state.reach = reachableTiles(state.map, state.units, u, blockedKeys());
     state.rangeTiles = attackTiles(u);
   } else { state.reach = null; state.rangeTiles = u ? attackTiles(u) : null; }
   return u;
 }
 function refreshSelection() { if (state.selected) selectUnit(state.selected); }
 function unitAt(x, y) { return state.units.find(u => u.alive && !u.aboard && u.x === x && u.y === y); }
-function selectBoat() { state.selected = null; state.boatSelected = true; state.mode = 'move'; state.preview = null; state.rangeTiles = null; state.reach = state.boat.ap > 0 ? reachableTiles(state.map, state.units, state.boat, state.walls) : null; }
+function selectBoat() { state.selected = null; state.boatSelected = true; state.mode = 'move'; state.preview = null; state.rangeTiles = null; state.reach = state.boat.ap > 0 ? reachableTiles(state.map, state.units, state.boat, blockedKeys()) : null; }
 
 function checkEnd() {
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive);
   const heroes = state.units.filter(u => u.team === 'hero' && u.alive);
-  const wardenDead = !state.units.some(u => u.key === 'warden' && u.alive);
+  const boss = state.units.find(u => u.boss);
+  const bossDead = !boss || !boss.alive;
   const bellHeld = heroes.some(u => terrainChar(state.map, u.x, u.y) === 'B');
+  const win = reason => { state.phase = 'won'; state.endReason = reason; sfx.bell(); log(reason); return true; };
   if (!heroes.length) { state.phase = 'lost'; state.endReason = 'LINE BROKEN — all heroes fallen'; log('The heroes have fallen.'); return true; }
-  if (!foes.length || (wardenDead && bellHeld)) {
-    state.phase = 'won'; state.endReason = 'RIVER HELD — objective complete'; sfx.bell(); log('The Drowned Bell rings over Emberfall!');
-    return true;
-  }
+  if (!foes.length) return win(state.gameMode === 'campaign' && state.mapIndex === 5
+    ? 'CAMPAIGN COMPLETE 6/6 — the Tyrant has fallen!' : 'ROUTED — every enemy defeated');
+  if (state.map.win === 'bell' && bossDead && bellHeld)
+    return win('BELL RUNG — objective complete');
+  if (state.map.win === 'boss' && bossDead)
+    return win(state.gameMode === 'campaign' ? 'CAMPAIGN COMPLETE 6/6 — the Tyrant has fallen!' : 'TYRANT SLAIN — boss finale won');
+  if (state.map.win === 'smash' && state.coverTotal > 0 && state.cover.size === 0)
+    return win('COVER BROKEN — all barricades smashed');
+  if (state.map.win === 'hold' && state.turn > (state.map.holdTurns ?? 6))
+    return win(`RIVER HELD — survived ${state.map.holdTurns} turns`);
   if (state.turn >= 25) { // sudden death: first side to lose a unit from here loses
     const heroDown = state.units.some(u => u.team === 'hero' && !u.alive);
     const foeDown = state.units.some(u => u.team === 'enemy' && !u.alive);
@@ -156,7 +170,7 @@ function useAbility(hero, tile) {
     let raised = 0;
     for (const dx of [-1, 0, 1]) {
       const wx = hero.x + dx, wy = hero.y + 1; // wall on the tiles BELOW the support
-      if (wx >= 0 && wx < 12 && wy < 9 && terrainChar(state.map, wx, wy) !== '~' && !unitAt(wx, wy)) { state.walls.add(wx + ',' + wy); raised++; }
+      if (wx >= 0 && wx < 12 && wy < 9 && terrainChar(state.map, wx, wy) !== '~' && !unitAt(wx, wy) && !state.cover.has(wx + ',' + wy)) { state.walls.add(wx + ',' + wy); raised++; }
     }
     floater(hero, '🧱 STONE WALL', '#ffe9a8', 24); sfx.select();
     log(`Maren raises a Stone Wall below her (${raised} tiles) — no flanking through it!`);
@@ -168,7 +182,7 @@ function useAbility(hero, tile) {
       for (let y = 0; y < 9; y++) for (let x = 0; x < 12; x++) {
         const besideEnemy = state.units.some(u => u.alive && u.team === 'enemy' && manhattan(u, { x, y }) === 1);
         if (besideEnemy && manhattan(hero, { x, y }) <= 5 && terrainChar(state.map, x, y) !== '~'
-          && !unitAt(x, y) && !state.walls.has(x + ',' + y)) state.rangeTiles.push({ x, y });
+          && !unitAt(x, y) && !blockedKeys().has(x + ',' + y)) state.rangeTiles.push({ x, y });
       }
       log('Vex melts into shadow — click a violet tile beside an enemy to Shadowstep.');
     } else if (state.rangeTiles?.some(p => p.x === tile.x && p.y === tile.y)) {
@@ -249,6 +263,7 @@ function startPlayerTurn() {
   }
   sfx.turn();
   log(`— Turn ${state.turn}: your move —`);
+  if (checkEnd()) return;
   const first = state.units.find(u => u.alive && u.team === 'hero');
   if (first) selectUnit(first);
 }
@@ -270,7 +285,7 @@ function handleTile(tile) {
     return;
   }
   if (state.boatSelected) {
-    if (boat.passenger && manhattan(tile, boat) === 1 && terrainChar(state.map, tile.x, tile.y) !== '~' && !clicked && !state.walls.has(tile.x + ',' + tile.y)) {
+    if (boat.passenger && manhattan(tile, boat) === 1 && terrainChar(state.map, tile.x, tile.y) !== '~' && !clicked && !blockedKeys().has(tile.x + ',' + tile.y)) {
       const p = boat.passenger; boat.passenger = null; p.aboard = false; p.x = tile.x; p.y = tile.y;
       snapPixels(); sfx.move(); log(`${p.name} lands from the boat — FLANK from below!`);
       selectUnit(p); checkEnd(); return;
@@ -281,6 +296,22 @@ function handleTile(tile) {
       sfx.move(); log('The boat sails the river (once per turn). Click a bank tile to land.');
       selectBoat(); return;
     }
+  }
+  const coverObj = state.cover.get(tile.x + ',' + tile.y);
+  if (coverObj && hero && hero.ap > 0 && manhattan(hero, tile) >= 1 && manhattan(hero, tile) <= hero.range[1]) {
+    hero.ap--; state.preview = null;
+    coverObj.hp -= hero.dmg; state.stats.dealt += hero.dmg; sfx.hit();
+    if (coverObj.hp <= 0) {
+      state.cover.delete(tile.x + ',' + tile.y); state.smashed++;
+      floater({ x: tile.x, y: tile.y }, '💥 COVER SMASHED!', '#ffd24d', 25);
+      log(`${hero.name} smashes the barricade — their -25 cover is gone! (${state.smashed}/${state.coverTotal})`);
+      state.momentum = Math.min(100, state.momentum + 17);
+    } else {
+      floater({ x: tile.x, y: tile.y }, `BARRICADE ${coverObj.hp}/${coverObj.maxHp}`, '#ffb84d', 21);
+      log(`${hero.name} cracks the barricade (${coverObj.hp}/${coverObj.maxHp} HP) — one more hit breaks the cover.`);
+    }
+    if (!checkEnd()) refreshSelection();
+    return;
   }
   if (state.mode === 'ability' && hero) { useAbility(hero, tile); return; }
   if (clicked?.team === 'hero') { selectUnit(clicked); sfx.select(); return; }
@@ -304,9 +335,12 @@ canvas.addEventListener('pointerdown', ev => {
   const { px, py } = canvasPos(ev);
   const btn = state.buttons.find(b => b.enabled && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
   if (btn) {
-    if (btn.id === 'begin') startMap(0);
-    else if (btn.id === 'next') startMap(state.mapIndex + 1);
-    else if (btn.id === 'again') startMap(0);
+    if (btn.id === 'begin' || btn.id === 'mode-campaign') startMap(state.phase !== 'title' && state.gameMode === 'campaign' ? state.mapIndex : 0, 'campaign');
+    else if (btn.id === 'mode-skirmish') startMap((state.mapIndex + 1 + Math.floor(state.rng() * 5)) % 6, 'skirmish');
+    else if (btn.id === 'mode-boss') startMap(5, 'boss');
+    else if (btn.id.startsWith('mission-')) startMap(Number(btn.id.slice(8)), 'skirmish');
+    else if (btn.id === 'next') startMap(state.gameMode === 'skirmish' ? (state.mapIndex + 1) % 6 : state.mapIndex + 1, state.gameMode);
+    else if (btn.id === 'again') startMap(state.gameMode === 'boss' ? 5 : 0, state.gameMode);
     else if (btn.id === 'end') endTurn();
     else if (btn.id === 'wait' && state.selected) { state.selected.ap = 0; log(`${state.selected.name} waits.`); refreshSelection(); }
     else if (btn.id === 'ability' && state.selected) useAbility(state.selected, null);
@@ -324,7 +358,12 @@ canvas.addEventListener('pointermove', ev => {
   if (state.reach) state.hoverPath = pathTo(state.reach, hero, tile.x, tile.y);
   const target = unitAt(tile.x, tile.y);
   if (target?.team === 'enemy' && hero.ap > 0 && inRange(hero, target)) {
-    state.preview = { attacker: hero, target, bd: hitBreakdown(state.map, state.units, hero, target, state.walls) };
+    state.preview = { attacker: hero, target, bd: hitBreakdown(state.map, state.units, hero, target, state.walls, coverKeys()) };
+  }
+  const cov = state.cover.get(tile.x + ',' + tile.y);
+  if (cov && hero.ap > 0 && manhattan(hero, tile) >= 1 && manhattan(hero, tile) <= hero.range[1]) {
+    state.preview = { attacker: hero, target: { name: 'Barricade', x: tile.x, y: tile.y, hp: cov.hp },
+      bd: { chance: 100, damage: hero.dmg, flanked: false, kills: hero.dmg >= cov.hp, coverSmash: true, parts: [] } };
   }
 });
 window.addEventListener('keydown', ev => {
@@ -332,7 +371,12 @@ window.addEventListener('keydown', ev => {
   if (k === 'r') { state.overlay = !state.overlay; log(`Range overlay ${state.overlay ? 'ON' : 'OFF'} (R).`); return; }
   if (k === 'g') { state.coach = 3; return; }
   if (k === 'm') { log(toggleSound() ? 'Sound on.' : 'Sound off.'); return; }
-  if (state.phase === 'title' && (k === 'enter' || k === ' ')) { startMap(0); return; }
+  if (state.phase === 'title') {
+    if (k === 'enter' || k === ' ') startMap(0, 'campaign');
+    else if (k === 's') startMap(1, 'skirmish');
+    else if (k === 'b') startMap(5, 'boss');
+    return;
+  }
   if (state.phase !== 'player') return;
   const moves = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
   if (moves[k]) {
@@ -355,9 +399,9 @@ if (shot) {
   stageShot(state, shot, {
     select: key => selectUnit(state.units.find(u => u.key === key)),
     preview: (attacker, target) => {
-      state.preview = { attacker, target, bd: hitBreakdown(state.map, state.units, attacker, target, state.walls) };
+      state.preview = { attacker, target, bd: hitBreakdown(state.map, state.units, attacker, target, state.walls, coverKeys()) };
     },
-    floater, projectile, snapPixels,
+    floater, projectile, snapPixels, startMap,
   });
 } else {
   startMap(0);
@@ -383,6 +427,7 @@ function frame(now) {
   state.boat.px += (bc.px - state.boat.px) * Math.min(1, dt / 130);
   state.boat.py += (bc.py - state.boat.py) * Math.min(1, dt / 130);
   drawTerrain(ctx, state, now);
+  drawCover(ctx, state);
   drawWalls(ctx, state);
   drawBoat(ctx, state, now);
   if (state.overlay) drawOverlays(ctx, state, now);

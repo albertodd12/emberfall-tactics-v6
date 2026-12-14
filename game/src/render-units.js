@@ -50,6 +50,10 @@ function drawUnit(ctx, state, u, t) {
   ctx.fillRect(px - w / 2 + 2, py + 27 * s + 12, (w - 4) * Math.max(0, u.hp / u.maxHp), 4);
   ctx.fillStyle = '#ffffff'; ctx.font = `900 ${u.boss ? 12 : 11}px system-ui, sans-serif`; ctx.textAlign = 'center';
   ctx.fillText(`${u.name} ${u.hp}`, px, py + 27 * s + 10);
+  if (u.boss) { ctx.fillStyle = '#8a1420'; ctx.fillRect(px - 34, py - 52 * s, 68, 17);
+    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 2; ctx.strokeRect(px - 34, py - 52 * s, 68, 17);
+    ctx.fillStyle = '#ffd24d'; ctx.font = '900 11px system-ui';
+    ctx.fillText('☠ BOSS', px, py - 52 * s + 13); }
   if (u.team === 'hero' && state.phase === 'player') {
     for (let i = 0; i < 2; i++) {
       ctx.fillStyle = i < u.ap ? COLORS.gold : 'rgba(255,255,255,0.25)';
@@ -99,7 +103,27 @@ function head(ctx, skin = '#f0c8a0') {
   ctx.beginPath(); ctx.arc(-3.2, -26, 1.4, 0, 7); ctx.arc(3.2, -26, 1.4, 0, 7); ctx.fill();
 }
 
+const GLYPH = { defender:'🛡', mage:'✦', support:'🧱', archer:'🏹', fighter:'🗡', spear:'⚔', spear2:'⚔', assassin:'◈' };
 function drawFigure(ctx, u) {
+  if (u.team === 'hero') { // tall war-banner standard: class readable at 300px
+    ctx.strokeStyle = '#2c1e10'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.moveTo(-19, 24); ctx.lineTo(-19, -52); ctx.stroke();
+    ctx.fillStyle = u.cloak;
+    ctx.beginPath(); ctx.moveTo(-19, -52); ctx.lineTo(2, -46); ctx.lineTo(-19, -34); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = u.color; ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(GLYPH[u.key] ?? '★', -12, -40);
+    ctx.fillStyle = u.color; ctx.beginPath(); ctx.arc(-19, -54, 3.4, 0, 7); ctx.fill();
+  } else { // jagged ash-spikes: enemy silhouette never reads as a hero
+    ctx.fillStyle = 'rgba(24,10,18,0.92)';
+    for (const [ox, h] of [[-22, 30], [-14, 44], [14, 44], [22, 30]]) {
+      ctx.beginPath(); ctx.moveTo(ox - 6, 16); ctx.lineTo(ox, 16 - h); ctx.lineTo(ox + 6, 16);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255,90,60,0.65)'; ctx.lineWidth = 1.8;
+    for (const [ox, h] of [[-14, 44], [14, 44]]) {
+      ctx.beginPath(); ctx.moveTo(ox, 16 - h); ctx.lineTo(ox + 5, 14); ctx.stroke();
+    }
+  }
   if (u.key === 'defender') {
     cloak(ctx, u, 13, 19, 16); head(ctx);
     ctx.fillStyle = '#c8d4e6'; ctx.beginPath(); ctx.arc(0, -29, 10, Math.PI, 0); ctx.fill(); // helm
@@ -219,6 +243,62 @@ function drawFigure(ctx, u) {
     ctx.beginPath(); ctx.arc(-4, -28, 2, 0, 7); ctx.arc(4, -28, 2, 0, 7); ctx.fill();
     ctx.strokeStyle = '#ff5a7a'; ctx.lineWidth = 3;
     for (const dx of [-14, 14]) { ctx.beginPath(); ctx.moveTo(dx, -34); ctx.quadraticCurveTo(dx * 1.5, -44, dx * 1.2, -50); ctx.stroke(); }
+  } else if (u.key === 'raider') {
+    cloak(ctx, u, 11, 16, 15); head(ctx, '#c88a5e');
+    ctx.fillStyle = '#6e3410'; ctx.beginPath(); ctx.arc(0, -29, 10, Math.PI, 0); ctx.fill(); // mohawk helm
+    ctx.fillStyle = '#ff7a2e'; ctx.fillRect(-2, -48, 5, 16);
+    for (const dir of [-1, 1]) { // twin axes, wide silhouette
+      ctx.strokeStyle = '#4a3520'; ctx.lineWidth = 3.6;
+      ctx.beginPath(); ctx.moveTo(dir * 13, 6); ctx.lineTo(dir * 27, -18); ctx.stroke();
+      ctx.fillStyle = '#d8dee8';
+      ctx.beginPath(); ctx.moveTo(dir * 27, -26); ctx.quadraticCurveTo(dir * 40, -16, dir * 27, -6);
+      ctx.quadraticCurveTo(dir * 31, -16, dir * 27, -26); ctx.fill();
+    }
+  } else if (u.key === 'oracle') {
+    cloak(ctx, u, 10, 19, 17);
+    ctx.fillStyle = '#1c0b2e'; ctx.beginPath(); ctx.arc(0, -25, 11, 0, 7); ctx.fill(); // void hood
+    const og = ctx.createRadialGradient(0, -25, 1, 0, -25, 9); // one huge eye
+    og.addColorStop(0, '#ffffff'); og.addColorStop(0.45, '#c792ff'); og.addColorStop(1, 'rgba(90,40,160,0)');
+    ctx.fillStyle = og; ctx.beginPath(); ctx.arc(0, -25, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = '#14081c'; ctx.beginPath(); ctx.ellipse(0, -25, 2.4, 5, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#c792ff'; ctx.lineWidth = 2.6; // floating rune ring
+    ctx.beginPath(); ctx.ellipse(0, -44, 15, 5, 0, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#4a3520'; ctx.lineWidth = 3.6;
+    ctx.beginPath(); ctx.moveTo(16, 18); ctx.lineTo(20, -30); ctx.stroke();
+    ctx.fillStyle = '#c792ff'; ctx.beginPath(); ctx.arc(20, -36, 6, 0, 7); ctx.fill();
+  } else if (u.key === 'tyrant') {
+    for (const dir of [-1, 1]) { // vast ember wings: the finale silhouette
+      const wg = ctx.createLinearGradient(0, -30, dir * 52, 10);
+      wg.addColorStop(0, '#571d3a'); wg.addColorStop(1, 'rgba(20,6,24,0.25)');
+      ctx.fillStyle = wg;
+      ctx.beginPath(); ctx.moveTo(dir * 8, -26);
+      ctx.quadraticCurveTo(dir * 46, -52, dir * 54, -30);
+      ctx.quadraticCurveTo(dir * 40, -28, dir * 46, -12);
+      ctx.quadraticCurveTo(dir * 30, -14, dir * 34, 2);
+      ctx.quadraticCurveTo(dir * 18, -4, dir * 12, 10); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,110,60,0.8)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(dir * 8, -26); ctx.quadraticCurveTo(dir * 46, -52, dir * 54, -30); ctx.stroke();
+    }
+    cloak(ctx, u, 17, 25, 18);
+    ctx.fillStyle = '#2a1420'; ctx.beginPath(); ctx.arc(0, -27, 12, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd24d'; // crown of bells
+    for (const ox of [-10, -4, 3, 9]) { ctx.beginPath();
+      ctx.moveTo(ox - 3, -36); ctx.lineTo(ox, -50); ctx.lineTo(ox + 3, -36); ctx.closePath(); ctx.fill(); }
+    ctx.fillRect(-13, -38, 26, 5);
+    ctx.fillStyle = '#ff4030';
+    ctx.beginPath(); ctx.arc(-4.5, -28, 2.8, 0, 7); ctx.arc(4.5, -28, 2.8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e8dcc0';
+    for (const tx of [-7, 7]) { ctx.beginPath();
+      ctx.moveTo(tx - 2.4, -16); ctx.lineTo(tx, -23); ctx.lineTo(tx + 2.4, -16); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = '#241820';
+    ctx.beginPath(); ctx.arc(-18, -14, 10, 0, 7); ctx.arc(18, -14, 10, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#4a3520'; ctx.lineWidth = 6; // bell hammer
+    ctx.beginPath(); ctx.moveTo(20, 14); ctx.lineTo(30, -20); ctx.stroke();
+    const hg = ctx.createLinearGradient(18, 0, 44, 0);
+    hg.addColorStop(0, '#8a6d1f'); hg.addColorStop(0.5, '#ffd24d'); hg.addColorStop(1, '#8a6d1f');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.moveTo(24, -38); ctx.quadraticCurveTo(16, -22, 15, -14);
+    ctx.lineTo(45, -14); ctx.quadraticCurveTo(44, -22, 36, -38); ctx.closePath(); ctx.fill();
   } else { // brute + warden: horned bulk
     cloak(ctx, u, 17, 24, 17);
     ctx.fillStyle = '#3a2430'; ctx.beginPath(); ctx.arc(0, -26, 12, 0, 7); ctx.fill();

@@ -23,7 +23,10 @@ export const ENEMY_KINDS = {
   husk: { title: 'Ash Husk', hp: 18, move: 4, range: [1, 1], dmg: 8, speed: 5, color: '#ff8a5c', cloak: '#6e2b1d' },
   spitter: { title: 'Cinder Spitter', hp: 15, move: 4, range: [2, 3], dmg: 8, speed: 7, color: '#ff5a7a', cloak: '#6e1d33' },
   brute: { title: 'Kiln Brute', hp: 32, move: 3, range: [1, 1], dmg: 13, speed: 4, color: '#e5484d', cloak: '#571d24' },
+  raider: { title: 'Ash Raider', hp: 24, move: 5, range: [1, 1], dmg: 11, speed: 10, color: '#ff7a2e', cloak: '#6e3410' },
+  oracle: { title: 'Cinder Oracle', hp: 18, move: 4, range: [2, 3], dmg: 10, speed: 8, color: '#c792ff', cloak: '#3a1a5e' },
   warden: { title: 'BELL WARDEN', hp: 46, move: 3, range: [1, 2], dmg: 14, speed: 6, color: '#ffd24d', cloak: '#4a1440', boss: true },
+  tyrant: { title: 'EMBER TYRANT', hp: 92, move: 3, range: [1, 2], dmg: 16, speed: 7, color: '#ff3b30', cloak: '#2a0a2e', boss: true },
 };
 
 let nextId = 1;
