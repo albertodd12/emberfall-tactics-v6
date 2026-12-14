@@ -53,58 +53,103 @@ export function drawTopBar(ctx, state) {
   text(ctx, state.turn >= 25 ? '⚠ SUDDEN DEATH ACTIVE' : `SUDDEN DEATH IN ${25 - state.turn} · BOAT ${state.boat.ap}/1`, 352, 82, 11, state.turn >= 25 ? '#ff5a4e' : COLORS.gold, 'left', 900);
   // turn-order ribbon: speed order, heroes blue, enemies red, active ringed
   text(ctx, 'TURN ORDER →', 500, 32, 12, COLORS.muted, 'left', 900);
-  const mom = state.momentum ?? 0;
-  text(ctx, mom>=100?'⚡ MOMENTUM FULL +6!':'⚡ MOMENTUM', 928, 86, 11, mom>=100?'#5cffa6':COLORS.gold, 'left', 900);
-  ctx.fillStyle='#14081c'; roundRect(ctx,1032,76,220,11,5); ctx.fill();
-  const mg=ctx.createLinearGradient(1032,0,1252,0); mg.addColorStop(0,'#ff9d3c'); mg.addColorStop(1,'#ff4d8d');
-  ctx.fillStyle=mg; if(mom>0){roundRect(ctx,1032,76,220*Math.min(1,mom/100),11,5); ctx.fill();}
-  ctx.strokeStyle=COLORS.gold; ctx.lineWidth=1.5; roundRect(ctx,1032,76,220,11,5); ctx.stroke();
   const order = turnOrder(state.units);
+  const step = Math.min(44, 752 / Math.max(1, order.length));
   order.forEach((u, i) => {
-    const x = 500 + i * 44, y = 58;
+    const x = 500 + i * step, y = 58, cw = step - 4;
     ctx.fillStyle = u.cloak;
-    roundRect(ctx, x, y - 17, 40, 34, 8); ctx.fill();
+    roundRect(ctx, x, y - 17, cw, 34, 8); ctx.fill();
     ctx.strokeStyle = state.selected === u ? '#ffffff' : u.team === 'hero' ? COLORS.hero : COLORS.enemy;
     ctx.lineWidth = state.selected === u ? 3.4 : 2; ctx.stroke();
-    text(ctx, u.name.slice(0, 4).toUpperCase(), x + 20, y - 1, 11, '#ffffff', 'center', 900);
-    text(ctx, `${u.hp}♥`, x + 20, y + 13, 10, COLORS.muted, 'center');
-    if (u.team === 'hero' && u.ap <= 0) { ctx.fillStyle = 'rgba(8,12,20,0.62)'; roundRect(ctx, x, y - 17, 40, 34, 8); ctx.fill(); }
+    text(ctx, u.name.slice(0, 4).toUpperCase(), x + cw / 2, y - 1, 10.5, '#ffffff', 'center', 900);
+    text(ctx, `${u.hp}♥`, x + cw / 2, y + 13, 10, COLORS.muted, 'center');
+    if (u.team === 'hero' && u.ap <= 0) { ctx.fillStyle = 'rgba(8,12,20,0.62)'; roundRect(ctx, x, y - 17, cw, 34, 8); ctx.fill(); }
   });
+  drawTruthPanel(ctx, state);
 }
 
+// L3 HUD TRUTH PANEL — every chip reads live sim state, nothing staged.
+function drawTruthPanel(ctx, state) {
+  const boss = state.units.find(u => u.boss);
+  const objShort = state.phase === 'won' ? 'DONE ✓' : state.phase === 'lost' ? 'FAILED'
+    : { boss: 'KILL THE TYRANT', bell: 'KILL WARDEN → BELL', rout: 'ROUT EVERY ENEMY',
+        hold: `SURVIVE ${(state.map.holdTurns ?? 6)} TURNS`,
+        smash: `SMASH ${state.smashed}/${state.coverTotal}` }[state.map.win] ?? 'LIVE';
+  const chips = [
+    [`☠ BOSS ${boss ? `${Math.max(0, boss.hp)}/${boss.maxHp}` : '—'}`, '#ff5a4e', 186],
+    [`⏳ SUDDEN DEATH 25${state.turn >= 25 ? ' ACTIVE!' : ` · in ${25 - state.turn}`}`, '#ffb84d', 276],
+    [`★ OBJ: ${state.phase === 'won' || state.phase === 'lost' ? objShort : 'LIVE — ' + objShort}`, '#ffd24d', 330],
+    [`⚡ MOMENTUM ${state.momentum ?? 0}/100`, '#ff8ad8', 220],
+    [`🧱 COVER -25 · ${state.cover?.size ?? 0} LEFT`, '#5cffa6', 208],
+  ];
+  let x = 14; const y = 94, h = 26;
+  for (const [label, color, w] of chips) {
+    ctx.fillStyle = 'rgba(8,10,22,0.94)'; roundRect(ctx, x, y, w, h, 8); ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.stroke();
+    text(ctx, label, x + w / 2, y + 18, 15.5, '#ffffff', 'center', 900);
+    x += w + 8;
+  }
+}
+
+const HERO_ICONS = { defender: '🛡', mage: '✦', support: '🧱', archer: '🏹',
+  fighter: '🗡', spear: '🔱', spear2: '🔱', assassin: '◈' };
 export function drawSidePanel(ctx, state) {
-  // v7: full-width command deck under a wide battlefield (no side panel)
-  panel(ctx, 14, 624, VIEW_W - 28, 88);
+  // v9 command deck: objective | 8-hero strip + ability chips | unit + buttons
+  panel(ctx, 14, 610, VIEW_W - 28, 102);
   const heroes = state.units.filter(u => u.team === 'hero' && u.alive).length;
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive).length;
-  text(ctx, `★ ${state.map.title.toUpperCase()}`, 30, 646, 13, COLORS.muted, 'left', 900);
-  text(ctx, state.map.objective, 30, 668, state.map.objective.length > 38 ? 15.5 : 17.5, COLORS.gold, 'left', 900);
-  text(ctx, objectiveProgress(state), 30, 690, 13, '#ffffff', 'left', 800);
-  text(ctx, `⛵ Boat flank 1x/turn · 🧱 Smash cover · Heroes ${heroes}/8 · Foes ${foes}`, 30, 707, 11.5, COLORS.muted, 'left', 700);
-  [['⚡ FLANK','+20 hit · +3 dmg'],['🧱 COVER','-25 · smash it'],['⛵ BOAT','sail 1x/turn']].forEach(([a,b],i)=>{
-    const bx=462+i*72; ctx.fillStyle='rgba(38,51,76,0.9)'; roundRect(ctx,bx,640,68,52,8); ctx.fill();
-    ctx.strokeStyle=COLORS.panelEdge; ctx.lineWidth=1.6; ctx.stroke();
-    text(ctx,a,bx+34,662,11.5,'#ffffff','center',900);
-    text(ctx,b,bx+34,680,9.5,COLORS.gold,'center',800);
+  text(ctx, `★ ${state.map.title.toUpperCase()}`, 30, 632, 13, COLORS.muted, 'left', 900);
+  text(ctx, state.map.objective, 30, 654, state.map.objective.length > 34 ? 14.5 : 16.5, COLORS.gold, 'left', 900);
+  text(ctx, objectiveProgress(state), 30, 674, 12.5, '#ffffff', 'left', 800);
+  text(ctx, `⚡ FLANK +20 · ⛵ BOAT 1x · Heroes ${heroes}/8 · Foes ${foes}`, 30, 694, 11.5, COLORS.muted, 'left', 800);
+  // L4 hero strip: all 8 heroes, live HP/AP/cooldown, StoneWall+Shadowstep ringed
+  const roster = state.units.filter(u => u.team === 'hero');
+  roster.forEach((h, i) => {
+    const bx = 452 + i * 51, by = 620, bw = 47, bh = 46;
+    const special = h.key === 'support' || h.key === 'assassin';
+    ctx.fillStyle = h.alive ? h.cloak : '#1c1c26'; roundRect(ctx, bx, by, bw, bh, 9); ctx.fill();
+    ctx.strokeStyle = state.selected === h ? '#ffffff' : special ? COLORS.gold : COLORS.hero;
+    ctx.lineWidth = state.selected === h || special ? 3.2 : 2; ctx.stroke();
+    text(ctx, HERO_ICONS[h.key] ?? '✦', bx + bw / 2, by + 19, 16, '#ffffff', 'center', 900);
+    text(ctx, h.name.toUpperCase(), bx + bw / 2, by + 33, 10, '#ffffff', 'center', 900);
+    ctx.fillStyle = '#0d1524'; ctx.fillRect(bx + 4, by + 38, bw - 8, 5);
+    ctx.fillStyle = h.hp / h.maxHp > 0.35 ? COLORS.good : COLORS.bad;
+    ctx.fillRect(bx + 4, by + 38, (bw - 8) * Math.max(0, h.hp / h.maxHp), 5);
+    if (h.cd > 0) { // cooldown ring sweep
+      ctx.strokeStyle = 'rgba(255,210,77,0.95)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(bx + bw - 9, by + 9, 6, -Math.PI / 2,
+        -Math.PI / 2 + Math.PI * 2 * (1 - h.cd / (h.ability.cd || 3))); ctx.stroke();
+    }
+    if (!h.alive) text(ctx, '✕', bx + bw / 2, by + 30, 22, COLORS.bad, 'center', 900);
+  });
+  [['support', '🧱 STONE WALL'], ['assassin', '◈ SHADOWSTEP']].forEach(([key, label], i) => {
+    const h = roster.find(v => v.key === key);
+    const bx = 452 + i * 204, by = 672, bw = 200, bh = 32;
+    const ready = h?.alive && h.cd === 0;
+    ctx.fillStyle = ready ? 'rgba(90,58,16,0.95)' : 'rgba(38,51,76,0.9)';
+    roundRect(ctx, bx, by, bw, bh, 9); ctx.fill();
+    ctx.strokeStyle = ready ? COLORS.gold : COLORS.panelEdge; ctx.lineWidth = ready ? 2.6 : 1.6; ctx.stroke();
+    text(ctx, `${label} ${ready ? 'READY' : h ? `in ${h.cd}` : ''}`, bx + bw / 2, by + 21, 13.5,
+      ready ? '#ffffff' : COLORS.muted, 'center', 900);
   });
   const u = state.selected ?? state.hoverUnit;
   if (u) {
-    ctx.fillStyle = u.cloak; roundRect(ctx, 682, 640, 46, 46, 10); ctx.fill();
+    ctx.fillStyle = u.cloak; roundRect(ctx, 868, 620, 44, 44, 10); ctx.fill();
     ctx.strokeStyle = u.team === 'hero' ? COLORS.hero : COLORS.enemy; ctx.lineWidth = 3; ctx.stroke();
-    text(ctx, u.name.slice(0,2).toUpperCase(), 705, 669, 17, '#ffffff', 'center', 900);
-    text(ctx, `${u.name} — ${u.title}`, 736, 654, 16.5, '#ffffff', 'left', 900);
-    text(ctx, `HP ${u.hp}/${u.maxHp} · Move ${u.move} · Dmg ${u.dmg}`, 736, 676, 13, COLORS.muted);
-    text(ctx, u.team==='hero' ? `${u.ability.name}${u.cd?` in ${u.cd}`:' READY'} · AP ${u.ap}/2` : (u.boss?'☠ BOSS — kill it to win':'Red ring: click to attack'), 736, 696, 12.5, COLORS.good, 'left', 900);
+    text(ctx, u.name.slice(0,2).toUpperCase(), 890, 648, 16, '#ffffff', 'center', 900);
+    text(ctx, `${u.name} — ${u.title}`, 920, 636, 15.5, '#ffffff', 'left', 900);
+    text(ctx, `HP ${u.hp}/${u.maxHp} · Move ${u.move} · Dmg ${u.dmg}`, 920, 654, 12.5, COLORS.muted);
+    text(ctx, u.team==='hero' ? `${u.ability.name}${u.cd?` in ${u.cd}`:' READY'} · AP ${u.ap}/2` : (u.boss?'☠ BOSS — kill it to win':'Red ring: click to attack'), 920, 670, 12, COLORS.good, 'left', 900);
   }
   if (state.preview) {
     const p = state.preview;
-    ctx.fillStyle='rgba(90,16,32,0.94)'; roundRect(ctx,390,556,500,58,12); ctx.fill();
+    ctx.fillStyle='rgba(90,16,32,0.94)'; roundRect(ctx,390,546,500,58,12); ctx.fill();
     ctx.strokeStyle=COLORS.enemy; ctx.lineWidth=3; ctx.stroke();
-    text(ctx, `⚔ ${p.attacker.name} → ${p.target.name}   ${p.bd.chance}% HIT · DMG ${p.bd.damage}${p.bd.kills?' LETHAL!':''}`, 640, 582, 19, '#ffffff', 'center', 900);
-    text(ctx, p.bd.coverSmash ? '💥 SMASH COVER — remove their -25 barricade cover!' : p.bd.flanked ? '⚡ FLANKED +20 — cover negated, ambush damage!' : 'Click target to strike', 640, 604, 14, COLORS.gold, 'center', 900);
+    text(ctx, `⚔ ${p.attacker.name} → ${p.target.name}   ${p.bd.chance}% HIT · DMG ${p.bd.damage}${p.bd.kills?' LETHAL!':''}`, 640, 572, 19, '#ffffff', 'center', 900);
+    text(ctx, p.bd.coverSmash ? '💥 SMASH COVER — remove their -25 barricade cover!' : p.bd.flanked ? '⚡ FLANKED +20 — cover negated, ambush damage!' : 'Click target to strike', 640, 594, 14, COLORS.gold, 'center', 900);
   }
   // buttons row inside deck right-bottom is drawn by drawButtons at fixed deck slots
-  drawButtons(ctx, state, 1010, 640, 240);
+  drawButtons(ctx, state, 868, 672, 384);
 }
 
 function drawSteps(ctx, state, x, y, w) {
@@ -192,12 +237,12 @@ function drawButtons(ctx, state, x, y, w) {
     { id: 'end', label: '▶ END', enabled: state.phase === 'player' },
   ];
   defs.forEach((d, i) => {
-    const bw = i === 0 ? 118 : 58, bx = x + [0,126,192][i];
+    const bw = [176, 96, 96][i], bx = x + [0, 184, 288][i];
     ctx.fillStyle = d.enabled ? (i === 2 ? '#b06a1d' : '#2456a6') : '#26334c';
-    roundRect(ctx, bx, y + 8, bw, 52, 10); ctx.fill();
+    roundRect(ctx, bx, y, bw, 34, 10); ctx.fill();
     ctx.strokeStyle = d.enabled ? COLORS.gold : COLORS.panelEdge; ctx.lineWidth = 2; ctx.stroke();
-    text(ctx, d.label, bx + bw / 2, y + 40, i===0?14:15, d.enabled ? '#ffffff' : COLORS.muted, 'center', 900);
-    state.buttons.push({ ...d, x: bx, y: y + 8, w: bw, h: 52 });
+    text(ctx, d.label, bx + bw / 2, y + 22, i===0?14.5:15, d.enabled ? '#ffffff' : COLORS.muted, 'center', 900);
+    state.buttons.push({ ...d, x: bx, y, w: bw, h: 34 });
   });
 }
 

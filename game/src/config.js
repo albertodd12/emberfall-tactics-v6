@@ -4,9 +4,9 @@ export const VIEW_H = 720;
 export const COLS = 12;
 export const ROWS = 9;
 export const TILE_W = 102;
-export const TILE_H = 58;
+export const TILE_H = 53;
 export const BOARD_X = 28;
-export const BOARD_Y = 96;
+export const BOARD_Y = 124;
 export const PANEL_X = 866;
 export const PANEL_W = 388;
 

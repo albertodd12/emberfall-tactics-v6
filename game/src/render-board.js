@@ -39,7 +39,7 @@ export function roundRect(ctx, x, y, w, h, r) {
 }
 
 const BASE = { '.': ['#3f7d3a', '#57a047'], F: ['#1e5c34', '#2a7a44'], H: ['#9a743e', '#b08a4c'],
-  '~': ['#0e6e8c', '#14a0c4'], '=': ['#c9a86a', '#e0c084'], R: ['#7a6a72', '#8d7d84'],
+  '~': ['#04263f', '#0a5d86'], '=': ['#c9a86a', '#e0c084'], R: ['#7a6a72', '#8d7d84'],
   B: ['#a8894a', '#c4a55c'], S: ['#8a6a3a', '#a07c44'] };
 
 export function drawTerrain(ctx, state, t) {
@@ -108,13 +108,23 @@ export function drawTerrain(ctx, state, t) {
   const eg=ctx.createLinearGradient(BOARD_X+7*TILE_W,0,BOARD_X+12*TILE_W,0);
   eg.addColorStop(0,'rgba(120,30,40,0)'); eg.addColorStop(1,'rgba(120,25,35,0.42)');
   ctx.fillStyle=eg; ctx.fillRect(BOARD_X+7*TILE_W,BOARD_Y,5*TILE_W,ROWS*TILE_H);
+  const wg=ctx.createLinearGradient(BOARD_X,0,BOARD_X+5*TILE_W,0); // L6 cool west / warm east grade
+  wg.addColorStop(0,'rgba(40,110,190,0.20)'); wg.addColorStop(1,'rgba(40,110,190,0)');
+  ctx.fillStyle=wg; ctx.fillRect(BOARD_X,BOARD_Y,5*TILE_W,ROWS*TILE_H);
   ctx.font='900 13px system-ui'; ctx.textAlign='center';
   const bridgeRows=[...new Set(state.map.grid.map((row,y)=>row.includes('=')?y:-1).filter(y=>y>=0))];
-  for(const [bi,by] of bridgeRows.entries()){ const label=bi===0?'⚑ NORTH BRIDGE':'⚑ SOUTH BRIDGE';
-    const cx=BOARD_X+6*TILE_W, cy=BOARD_Y+by*TILE_H;
-    ctx.fillStyle='rgba(26,10,30,0.88)'; roundRect(ctx,cx-78,cy-15,156,22,7); ctx.fill();
+  for(const [bi,by] of bridgeRows.entries()){ const label=bi===0?'⚑ BRIDGE 1':'⚑ BRIDGE 2';
+    const cx=BOARD_X+6*TILE_W-42, cy=BOARD_Y+by*TILE_H;
+    ctx.fillStyle='rgba(26,10,30,0.88)'; roundRect(ctx,cx-66,cy-15,132,22,7); ctx.fill();
     ctx.strokeStyle='#ffd24d'; ctx.lineWidth=2; ctx.stroke();
-    ctx.fillStyle='#ffd24d'; ctx.fillText(label,cx,cy); ctx.fillStyle='#e0703a'; ctx.font='900 26px system-ui'; ctx.fillText('››',cx-104,cy+2); ctx.fillText('‹‹',cx+104,cy+2); ctx.font='900 13px system-ui';
+    ctx.fillStyle='#ffd24d'; ctx.fillText(label,cx,cy); ctx.fillStyle='#e0703a'; ctx.font='900 26px system-ui'; ctx.fillText('››',cx-92,cy+2); ctx.fillText('‹‹',cx+92,cy+2); ctx.font='900 13px system-ui';
+  }
+  { // L5 river identity chip, centred on the 2-wide channel
+    const rx = BOARD_X + 6 * TILE_W, ry = BOARD_Y + Math.floor(ROWS / 2) * TILE_H + 8;
+    ctx.fillStyle = 'rgba(4,24,44,0.88)'; roundRect(ctx, rx - 62, ry - 12, 124, 20, 7); ctx.fill();
+    ctx.strokeStyle = '#39c2ff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#bfe9ff'; ctx.font = '900 12px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('≋ RIVER 2-WIDE ≋', rx, ry + 2);
   }
   ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 4;
   roundRect(ctx, BOARD_X - 2, BOARD_Y - 2, COLS * TILE_W + 4, ROWS * TILE_H + 4, 10); ctx.stroke();
@@ -125,7 +135,8 @@ function drawWater(ctx, px, py, x, y, t) {
   ctx.fillStyle = dg; ctx.fillRect(px, py, TILE_W, TILE_H);
   ctx.fillStyle = 'rgba(230,250,255,0.75)'; // foam at the banks
   for (let i = 0; i < 5; i++) { const fy = py + 6 + i * 12 + Math.sin(t / 420 + i + y) * 2;
-    ctx.beginPath(); ctx.ellipse(px + (x === 5 ? 4 : TILE_W - 4), fy, 5, 2.4, 0, 0, 7); ctx.fill(); }
+    ctx.beginPath(); ctx.ellipse(px + (x === 5 ? 4 : TILE_W - 4), fy, 6, 2.8, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(px + (x === 5 ? TILE_W - 5 : 5), fy + 5, 4, 2, 0, 0, 7); ctx.fill(); }
   ctx.fillStyle = 'rgba(190,230,255,0.20)'; // sky reflection column
   ctx.fillRect(px + TILE_W * 0.38, py, TILE_W * 0.24, TILE_H);
   ctx.strokeStyle = 'rgba(220,250,255,0.5)'; ctx.lineWidth = 1.4; // caustics
@@ -197,23 +208,48 @@ export function drawCover(ctx, state) {
     for (const ox of [26, 48, 70]) { ctx.beginPath();
       ctx.moveTo(px + ox - 5, py + 22); ctx.lineTo(px + ox, py + 4); ctx.lineTo(px + ox + 5, py + 22);
       ctx.closePath(); ctx.fill(); }
-    if (c.hp < c.maxHp) { // cracks + smoke: visibly destructible
-      ctx.strokeStyle = 'rgba(20,12,6,0.9)'; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.moveTo(cx - 16, py + 22); ctx.lineTo(cx - 4, py + 36); ctx.lineTo(cx - 14, base - 4);
-      ctx.moveTo(cx + 18, py + 24); ctx.lineTo(cx + 6, py + 40); ctx.stroke();
+    if (c.hp < c.maxHp) { // L5 cracks scale with damage + smoke: visibly destructible
+      ctx.strokeStyle = 'rgba(12,6,2,0.95)'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(cx - 20, py + 20); ctx.lineTo(cx - 6, py + 34); ctx.lineTo(cx - 18, base - 2);
+      ctx.moveTo(cx + 22, py + 22); ctx.lineTo(cx + 8, py + 38); ctx.lineTo(cx + 20, base - 3);
+      ctx.moveTo(cx - 30, py + 30); ctx.lineTo(cx + 30, py + 42); ctx.stroke();
       ctx.fillStyle = 'rgba(40,36,44,0.55)';
       ctx.beginPath(); ctx.arc(cx + 12, py + 10, 8, 0, 7); ctx.arc(cx + 22, py + 2, 6, 0, 7); ctx.fill();
     }
-    ctx.fillStyle = 'rgba(8,14,24,0.9)'; ctx.fillRect(cx - 44, py - 15, 88, 16);
+    ctx.fillStyle = 'rgba(5,8,16,0.94)'; ctx.fillRect(cx - 56, py - 16, 112, 17);
+    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 1.6; ctx.strokeRect(cx - 56, py - 16, 112, 17);
     ctx.fillStyle = c.hp < c.maxHp ? '#ffb84d' : '#ffffff';
-    ctx.font = '900 10.5px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText(`🧱 COVER ${c.hp}/${c.maxHp}`, cx, py - 3);
-    ctx.fillStyle = '#0d1524'; ctx.fillRect(cx - 30, base + 1, 60, 5);
-    ctx.fillStyle = '#ffd24d'; ctx.fillRect(cx - 30, base + 1, 60 * Math.max(0, c.hp / c.maxHp), 5);
+    ctx.font = '900 11px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(`🧱 COVER -25 · ${c.hp}/${c.maxHp}`, cx, py - 3);
+    for (let i = 0; i < 4; i++) { // L5 health pips (each = 3 HP of 12)
+      ctx.fillStyle = c.hp > i * 3 ? '#ffd24d' : 'rgba(255,255,255,0.18)';
+      ctx.fillRect(cx - 30 + i * 16, base + 1, 13, 6);
+      ctx.strokeStyle = 'rgba(5,8,16,0.9)'; ctx.lineWidth = 1; ctx.strokeRect(cx - 30 + i * 16, base + 1, 13, 6);
+    }
   }
 }
 export function drawBoat(ctx, state, t) {
   const b = state.boat; if (!b) return;
+  { // L5 curved flank arrow: boat -> east bank landing, the 1x/turn route
+    const from = tileCenter(b.x, b.y), land = tileCenter(7, b.y);
+    const mx = (from.px + land.px) / 2, my = Math.min(from.py, land.py) - 52;
+    ctx.save();
+    ctx.strokeStyle = b.passenger ? '#ffd24d' : 'rgba(255,210,77,0.55)';
+    ctx.lineWidth = 5; ctx.setLineDash([11, 8]); ctx.lineDashOffset = -t / 28;
+    ctx.beginPath(); ctx.moveTo(from.px + 18, from.py - 26);
+    ctx.quadraticCurveTo(mx, my, land.px - 8, land.py - 20); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ffd24d';
+    ctx.beginPath(); ctx.moveTo(land.px + 8, land.py - 14); ctx.lineTo(land.px - 16, land.py - 30);
+    ctx.lineTo(land.px - 10, land.py - 4); ctx.closePath(); ctx.fill();
+    ctx.font = '900 13px system-ui'; ctx.textAlign = 'center';
+    const label = '⛵ BOAT FLANK 1x →';
+    const tw = ctx.measureText(label).width + 18; const lx = land.px - 48, ly = my + 22;
+    ctx.fillStyle = 'rgba(5,16,32,0.92)'; roundRect(ctx, lx - tw / 2, ly, tw, 22, 8); ctx.fill();
+    ctx.strokeStyle = '#39c2ff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.fillText(label, lx, ly + 16);
+    ctx.restore();
+  }
   const px = b.px, py = b.py + Math.sin(t / 520) * 2.4; ctx.save(); ctx.translate(px,py); ctx.scale(1.55,1.55); ctx.translate(-px,-py); // v7 big boat
   ctx.strokeStyle = 'rgba(200,240,255,0.7)'; ctx.lineWidth = 2.4; // wake rings
   for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(px, py + 16, 34 + i * 10 + Math.sin(t/400+i)*3, 8 + i * 3, 0, 0, 7); ctx.stroke(); }
@@ -382,5 +418,21 @@ export function drawPreviewMarkers(ctx, state) {
       ctx.fillStyle = '#ffffff'; ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('⚡ FLANKED +20', c.px, c.py - 44);
     }
+  }
+}
+
+export function drawAtmosphere(ctx, t) { // L6 vignette + foreground embers (under HUD)
+  const v = ctx.createRadialGradient(640, 350, 330, 640, 360, 820);
+  v.addColorStop(0, 'rgba(6,2,14,0)'); v.addColorStop(0.72, 'rgba(6,2,14,0.10)');
+  v.addColorStop(1, 'rgba(6,2,14,0.46)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, 1280, 720);
+  const warm = ctx.createLinearGradient(0, 520, 0, 720);
+  warm.addColorStop(0, 'rgba(255,110,40,0)'); warm.addColorStop(1, 'rgba(255,110,40,0.13)');
+  ctx.fillStyle = warm; ctx.fillRect(0, 520, 1280, 200);
+  for (let i = 0; i < 46; i++) { // falling embers, deterministic drift
+    const x = (hashNoise(i, 71) * 1280 + Math.sin(t / 900 + i) * 14 + 1280) % 1280;
+    const y = (hashNoise(i, 72) * 720 + t * 0.016 * (0.6 + hashNoise(i, 73))) % 720;
+    ctx.fillStyle = `rgba(255,${140 + (i % 70)},50,${0.25 + hashNoise(i, 74) * 0.45})`;
+    ctx.beginPath(); ctx.arc(x, y, 1.3 + hashNoise(i, 75) * 2.1, 0, 7); ctx.fill();
   }
 }

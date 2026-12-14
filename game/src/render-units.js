@@ -20,13 +20,15 @@ export function drawUnits(ctx, state, t) {
 function drawUnit(ctx, state, u, t) {
   const { px, py } = { px: u.px, py: u.py };
   const bob = Math.sin(t / 380 + u.id * 1.7) * 1.6;
-  const s = u.boss ? 1.85 : 1.42;
+  const s = u.boss ? 1.72 : 1.32;
   const spent = u.team === 'hero' && u.ap <= 0 && state.phase === 'player';
   // shadow + team ring
-  ctx.fillStyle = 'rgba(0,0,0,0.38)';
-  ctx.beginPath(); ctx.ellipse(px, py + 24 * s, 20 * s, 6 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.52)'; // L2 hard contact shadow
+  ctx.beginPath(); ctx.ellipse(px, py + 25 * s, 23 * s, 7 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = u.team === 'hero' ? 'rgba(57,194,255,0.30)' : 'rgba(255,90,78,0.30)';
+  ctx.beginPath(); ctx.ellipse(px, py + 23 * s, 21 * s, 7 * s, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = u.team === 'hero' ? COLORS.hero : COLORS.enemy;
-  ctx.lineWidth = state.selected === u ? 4 : 3;
+  ctx.lineWidth = state.selected === u ? 5 : 4.2;
   ctx.beginPath(); ctx.ellipse(px, py + 23 * s, 21 * s, 7 * s, 0, 0, 7); ctx.stroke();
   if (state.selected === u) {
     ctx.strokeStyle = `rgba(255,255,255,${0.6 + Math.sin(t / 180) * 0.4})`;
@@ -42,14 +44,16 @@ function drawUnit(ctx, state, u, t) {
   drawFigure(ctx, u);
   ctx.restore();
   // name plate + HP
-  const w = u.boss ? 96 : 72;
-  ctx.fillStyle = 'rgba(8,14,24,0.82)';
-  ctx.fillRect(px - w / 2, py + 27 * s, w, 17);
-  ctx.fillStyle = '#0d1524'; ctx.fillRect(px - w / 2 + 2, py + 27 * s + 12, w - 4, 4);
+  const w = u.boss ? 104 : 80;
+  ctx.fillStyle = 'rgba(5,8,16,0.92)';
+  ctx.fillRect(px - w / 2, py + 27 * s, w, 19);
+  ctx.strokeStyle = u.team === 'hero' ? COLORS.hero : COLORS.enemy; ctx.lineWidth = 1.8;
+  ctx.strokeRect(px - w / 2, py + 27 * s, w, 19);
+  ctx.fillStyle = '#0d1524'; ctx.fillRect(px - w / 2 + 2, py + 27 * s + 13, w - 4, 5);
   ctx.fillStyle = u.hp / u.maxHp > 0.35 ? COLORS.good : COLORS.bad;
-  ctx.fillRect(px - w / 2 + 2, py + 27 * s + 12, (w - 4) * Math.max(0, u.hp / u.maxHp), 4);
-  ctx.fillStyle = '#ffffff'; ctx.font = `900 ${u.boss ? 12 : 11}px system-ui, sans-serif`; ctx.textAlign = 'center';
-  ctx.fillText(`${u.name} ${u.hp}`, px, py + 27 * s + 10);
+  ctx.fillRect(px - w / 2 + 2, py + 27 * s + 13, (w - 4) * Math.max(0, u.hp / u.maxHp), 5);
+  ctx.fillStyle = '#ffffff'; ctx.font = `900 ${u.boss ? 12.5 : 11.5}px system-ui, sans-serif`; ctx.textAlign = 'center';
+  ctx.fillText(`${u.name} ${u.hp}/${u.maxHp}`, px, py + 27 * s + 11);
   if (u.boss) { ctx.fillStyle = '#8a1420'; ctx.fillRect(px - 34, py - 52 * s, 68, 17);
     ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 2; ctx.strokeRect(px - 34, py - 52 * s, 68, 17);
     ctx.fillStyle = '#ffd24d'; ctx.font = '900 11px system-ui';
@@ -77,7 +81,7 @@ function cloak(ctx, u, wTop, wBot, h) {
   ctx.moveTo(-wTop, -h); ctx.quadraticCurveTo(-wBot, 4, -wBot + 3, 23);
   ctx.lineTo(wBot - 3, 23); ctx.quadraticCurveTo(wBot, 4, wTop, -h);
   ctx.quadraticCurveTo(0, -h - 7, -wTop, -h); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(4,6,14,0.9)'; ctx.lineWidth = 2.8; ctx.stroke(); // L2 silhouette outline
   ctx.strokeStyle = 'rgba(0,0,0,0.32)'; ctx.lineWidth = 1.8; // cloth folds
   for (const fx of [-0.55, -0.2, 0.25, 0.6]) {
     ctx.beginPath(); ctx.moveTo(fx * wTop, -h + 8);

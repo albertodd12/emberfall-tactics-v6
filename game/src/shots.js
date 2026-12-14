@@ -1,7 +1,8 @@
 // shots.js — deterministic staged states for the four entry screenshots.
-// v8 claims, one per shot: 1) campaign flank ambush + boat flank + cover,
+// v9 claims, one per shot: 1) MONEY SHOT — Tyrant 92/92 pinned on Bridge 1,
+// Shadowstep ambush preview, boat flank arrow to Bridge 2, cracked cover;
 // 2) Stone Wall + smashed barricade, 3) boss finale enemy phase,
-// 4) campaign-complete victory. Mode chips + objective show in every shot.
+// 4) campaign-complete victory. Truth panel + 8-hero strip in every shot.
 export const SHOT_NAMES = ['cover', 'ability', 'enemy', 'victory'];
 
 function place(state, key, x, y, hp) {
@@ -34,21 +35,37 @@ function midBattle(state) {
 }
 
 export function stageShot(state, name, api) {
-  if (name === 'enemy' || name === 'victory') api.startMap(5, name === 'enemy' ? 'boss' : 'campaign');
+  if (name === 'cover' || name === 'victory') api.startMap(5, 'campaign');
+  else if (name === 'enemy') api.startMap(5, 'boss');
   else api.startMap(0, 'campaign');
   if (name === 'cover') {
-    midBattle(state);
-    const vex = place(state, 'assassin', 8, 5, 21);
-    place(state, 'spear2', 7, 4, 27);
-    const brute = state.units.find(u => u.key === 'brute');
-    brute.x = 8; brute.y = 4; brute.hp = 12;
-    const cov = state.cover.get('8,3'); if (cov) cov.hp = 3; // cracked barricade
+    // L1 money shot: one focal moment — the 92-HP Tyrant pinned at the east
+    // mouth of Bridge 1 (Bram ON the bridge, Vex Shadowstepped behind it),
+    // Pip holding Bridge 2, Kai's boat flank arrow landing beside Rin.
+    place(state, 'defender', 6, 2, 34);
+    place(state, 'mage', 2, 3, 17);
+    place(state, 'support', 3, 5, 26);
+    place(state, 'archer', 1, 1, 22);
+    place(state, 'fighter', 6, 6, 28);
+    place(state, 'spear2', 7, 6, 27);
+    const kai = place(state, 'spear', 5, 4, 27);
+    kai.aboard = true;
+    state.boat.x = 5; state.boat.y = 4; state.boat.passenger = kai; state.boat.ap = 0;
+    const vex = place(state, 'assassin', 8, 2, 21);
+    const foes = state.units.filter(u => u.team === 'enemy');
+    const spots = [[8, 0, 18], [11, 1, 15], [9, 3, 24], [8, 4, 20], [11, 4, 15],
+      [11, 6, 18], [9, 6, 24], [10, 7, 18], [7, 2, 92]];
+    foes.forEach((u, i) => { const [x, y, hp] = spots[i]; u.x = x; u.y = y; u.hp = hp; u.alive = true; });
+    const tyrant = state.units.find(u => u.key === 'tyrant');
+    const cov = state.cover.get('8,3'); if (cov) cov.hp = 3; // cracked barricade, pips showing
+    state.turn = 3; state.coach = 3; state.momentum = 68;
+    state.stats = { dealt: 47, taken: 19, kills: 0, misses: 1 };
     const sel = api.select('assassin');
-    api.preview(sel, brute);
-    api.floater(vex, '◈ AMBUSH', '#ff4d8d', 24);
-    api.floater({ x: 6, y: 6 }, '⛵ BOAT FLANK', '#39c2ff', 20);
-    state.log = ['Rin pins the Brute from the bridge.', 'Vex Shadowsteps in below — AMBUSH!', 'Flank negates barricade cover. Kai lands next!'];
-    state.cursor = { x: 8, y: 4 };
+    state.reach = null; state.rangeTiles = null; // clean money shot, preview is the focus
+    api.preview(sel, tyrant);
+    state.log = ['Bram pins the Tyrant on Bridge 1.', 'Vex Shadowsteps behind it — AMBUSH!',
+      'Pip holds Bridge 2. Kai sails the channel to flank!'];
+    state.cursor = { x: 7, y: 2 };
   } else if (name === 'ability') {
     midBattle(state);
     const maren = state.units.find(u => u.key === 'support');
@@ -72,9 +89,9 @@ export function stageShot(state, name, api) {
     place(state, 'fighter', 1, 7, 25);
     place(state, 'spear', 3, 7, 27);
     place(state, 'spear2', 4, 6, 22);
-    const vex = place(state, 'assassin', 6, 7, 21);
+    const vex = place(state, 'assassin', 6, 5, 21);
     vex.aboard = true;
-    state.boat.x = 6; state.boat.y = 7; state.boat.passenger = vex; state.boat.ap = 0;
+    state.boat.x = 6; state.boat.y = 5; state.boat.passenger = vex; state.boat.ap = 0;
     const tyrant = state.units.find(u => u.key === 'tyrant');
     tyrant.x = 7; tyrant.y = 2;
     const raider = state.units.find(u => u.key === 'raider'); raider.x = 9; raider.y = 3; tyrant.hp = 64;
@@ -82,7 +99,7 @@ export function stageShot(state, name, api) {
     state.phase = 'enemy'; state.reach = null; state.rangeTiles = null; state.preview = null;
     state.selected = tyrant;
     state.stats = { dealt: 88, taken: 36, kills: 2, misses: 2 };
-    state.log = ['BOSS FINALE — kill the Ember Tyrant!', 'ENEMY PHASE — the Tyrant crosses the north bridge!', 'Vex sails below for the flank ambush.'];
+    state.log = ['BOSS FINALE — kill the Ember Tyrant!', 'ENEMY PHASE — the Tyrant crosses the north bridge!', 'Vex sails the channel for the flank ambush.'];
     api.projectile(tyrant, state.units.find(u => u.key === 'defender'), '#ff5a4e');
     api.floater(state.units.find(u => u.key === 'defender'), '-9', '#ff7a6b', 28);
     api.floater(tyrant, '☠ EMBER TYRANT', '#ff5a4e', 24);

@@ -29,7 +29,12 @@ death from turn 25, and an attack preview that shows the exact hit breakdown
 — so every miss explains itself. Pseudo-3D board: extruded tiles, rope-railed
 bridges, foam-banked river, a bobbing sailboat, and living figures with
 banners, legs, weapons and team glow. Mouse + keyboard, synthesized sound,
-no network, no build step.
+no network, no build step. v9 readability pass: a live HUD truth panel
+(BOSS hp · SUDDEN DEATH 25 · OBJ · MOMENTUM · COVER -25) over every battle,
+an 8-hero strip with Stone Wall / Shadowstep readiness chips, outlined
+silhouettes with contact shadows and HP plates, numbered bridge labels, a
+dashed boat-flank arrow to the east bank, cracked barricades with health
+pips, darker river water, and an ember/vignette atmosphere pass.
 
 ## Run it
 

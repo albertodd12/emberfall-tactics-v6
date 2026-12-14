@@ -7,7 +7,7 @@ import { HERO_CLASSES, makeHero, makeEnemy, resetIds } from './units.js';
 import { reachableTiles, pathTo, attackTiles, inRange } from './pathfinding.js';
 import { hitBreakdown, resolveAttack, healUnit, isFlanked } from './combat.js';
 import { planEnemyTurn } from './enemy-ai.js';
-import { drawBackdrop, drawTerrain, drawOverlays, drawPreviewMarkers, drawBoat, drawWalls, drawCover } from './render-board.js';
+import { drawBackdrop, drawTerrain, drawOverlays, drawPreviewMarkers, drawBoat, drawWalls, drawCover, drawAtmosphere } from './render-board.js';
 import { drawUnits } from './render-units.js';
 import { drawTopBar, drawSidePanel, drawTitle, drawEndPanel } from './render-hud.js';
 import { sfx, toggleSound } from './audio.js';
@@ -433,6 +433,7 @@ function frame(now) {
   if (state.overlay) drawOverlays(ctx, state, now);
   drawUnits(ctx, state, now);
   drawPreviewMarkers(ctx, state);
+  drawAtmosphere(ctx, now); // L6 vignette + embers, HUD stays crisp on top
   drawTopBar(ctx, state);
   drawSidePanel(ctx, state);
   if (state.phase === 'title') drawTitle(ctx, state);
